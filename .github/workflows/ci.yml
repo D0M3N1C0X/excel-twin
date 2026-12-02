@@ -5,6 +5,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     # Style and likely bugs (ruff), and strict types (mypy); settings in pyproject.toml.
