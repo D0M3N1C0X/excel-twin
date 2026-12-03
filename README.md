@@ -87,7 +87,8 @@ excel-twin same-as-git deliverables/model.xlsx           # rebuilt file has the 
 [ai-act-hr-readiness-kit](https://github.com/D0M3N1C0X/ai-act-hr-readiness-kit) ·
 [hr-people-analytics](https://github.com/D0M3N1C0X/hr-people-analytics) ·
 [engagement-survey-analytics](https://github.com/D0M3N1C0X/engagement-survey-analytics) ·
-[strategic-workforce-plan](https://github.com/D0M3N1C0X/strategic-workforce-plan)
+[strategic-workforce-plan](https://github.com/D0M3N1C0X/strategic-workforce-plan) ·
+[recruiting-funnel-analytics](https://github.com/D0M3N1C0X/recruiting-funnel-analytics)
 
 ## Development
 
