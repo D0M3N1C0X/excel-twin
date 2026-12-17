@@ -25,6 +25,8 @@ checked, a rounding rule that differs, a range that stops one row short. Nobody 
 pack is wrong. **excel-twin makes the workbook prove it agrees with the model**, figure by figure, on every change.
 It is the small toolkit behind the reconciliation in eleven of my analysis repositories (9,824 figures checked in all),
 extracted so each one tests the same way.
+Agreement proves the two are consistent, not that either is right: a mistake made the same way in both passes. That
+is why each repository also tests its methods on data where the answer is known.
 
 ## The idea
 
@@ -104,6 +106,8 @@ mypy               # strict types; the package ships a py.typed marker
 
 - `formulas` is slow on large workbooks: use it on samples locally and LibreOffice on the full file in CI.
 - Dynamic-array functions are not supported by `formulas`; the repositories above avoid them on purpose.
+- A reconciliation checks consistency, not correctness: if the model and the workbook share a wrong assumption, both
+  agree and the check passes.
 
 <!-- portfolio-map:start · generated from d0m3n1c0x.github.io/map/portfolio.json by tools/map.py; edit there, not here -->
 ## Part of one system
