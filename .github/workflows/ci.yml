@@ -53,6 +53,16 @@ jobs:
       - run: pip install ".[test]"
       - run: pytest -q -k libreoffice -rs
 
+  engine:
+    # the browser demo's engine against the Python package: rounding, references, check and coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - run: node tests/js/check_engine.mjs
+
   build:
     runs-on: ubuntu-latest
     steps:

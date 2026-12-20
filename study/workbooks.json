@@ -1,0 +1,74 @@
+{
+  "_note": "The eleven portfolio workbooks the study reads, pinned to the last commit on main that changed each one. study/run.py downloads them from GitHub and refuses a file whose sha256 differs.",
+  "workbooks": [
+    {
+      "repo": "ai-act-hr-readiness-kit",
+      "commit": "e79c224bed21b9a02189839a22b0f5c37ad2c649",
+      "path": "deliverables/ai_act_hr_register.xlsx",
+      "sha256": "f608d91bee84378876d3706d26f80501fa966c8d2e4af04d5afb80be5fff0d5b"
+    },
+    {
+      "repo": "controlli-cedolini",
+      "commit": "3f2e029005d117cfe704ed014010b492dc46bfe9",
+      "path": "deliverables/foglio_controllo_cedolini.xlsx",
+      "sha256": "0363ddebf0bdc33d6951eeff3d481a3b6eba61bb5ce7725fff90fcf73b2cb461",
+      "sheet": "Riconciliazione",
+      "yes": "S\u00ec"
+    },
+    {
+      "repo": "engagement-survey-analytics",
+      "commit": "9e82930e6b6f396ac82fe1495b9370c176405ed9",
+      "path": "deliverables/engagement_survey.xlsx",
+      "sha256": "9278816d696dbcd231202b24150f40aa31d0fa246699f43de3c59cd2e4a9710d"
+    },
+    {
+      "repo": "equal-value-pay-ranges",
+      "commit": "bb8b8bca8b7c9d6d2722540c2e8281cd784e7000",
+      "path": "deliverables/equal_value_pay_ranges.xlsx",
+      "sha256": "122d5c1bbd075aa434db0d6df7eae100154d0a0e7ed07fda306a19671e0e6313"
+    },
+    {
+      "repo": "hr-people-analytics",
+      "commit": "fbdc60c78f95cbcbcbbf8dbcb4ec47ad36259db8",
+      "path": "deliverables/people_analytics.xlsx",
+      "sha256": "5f6acc5d71779838d791789a984f488cd0825cee58f4356b7497d3e851ecab23"
+    },
+    {
+      "repo": "job-architecture-and-levelling",
+      "commit": "9f57d110813304550fed0549841aff3d2e13651a",
+      "path": "deliverables/job_architecture.xlsx",
+      "sha256": "26d88160c9754c63e426868457369dfbf0b94debfe4b16f1ef02b0fdd2dad8ec"
+    },
+    {
+      "repo": "pay-transparency-readiness-kit",
+      "commit": "0faf1225bd52e9609fce2a3d167cfa05c5b9c744",
+      "path": "deliverables/pay_transparency_model.xlsx",
+      "sha256": "04acdacac99dc56a181399deb23f2b8a6a0ae99986dbbf7b12c02784bfeae72f",
+      "item_col": "C"
+    },
+    {
+      "repo": "recruiting-funnel-analytics",
+      "commit": "9ffb482b480f70ca89f94e0c65110cb9bc9ffcf2",
+      "path": "deliverables/recruiting_funnel.xlsx",
+      "sha256": "5394c2d665f9bcf19ec9c9cc65c41315958b9c3b4b3345852ee1057b3b8f5873"
+    },
+    {
+      "repo": "strategic-workforce-plan",
+      "commit": "74c2247f28e5e6a7df1e53b22b388b982d776b1c",
+      "path": "deliverables/strategic_workforce_plan.xlsx",
+      "sha256": "44a97ccb02da65047bd6345be68d92792954aa10ffb04c051ea2dc61d76becfe"
+    },
+    {
+      "repo": "vimeo-growth-case",
+      "commit": "8fd49a333a904c399d5bb055597a4262ea817337",
+      "path": "deliverables/vimeo_upgrade_case.xlsx",
+      "sha256": "6b88ca4c8d94b9b9748ae636d05256df88bebb589a10b4e927b7ad999e2d60af"
+    },
+    {
+      "repo": "workforce-cost-model",
+      "commit": "e341ae0ff5566f017007dc09e18100b83b611a7f",
+      "path": "deliverables/workforce_cost_model.xlsx",
+      "sha256": "941c40492429515ddf41b6471c1f05ea3be152fa94194707034154d32eacb3c5"
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 """
     excel-twin check BOOK.xlsx [--formulas] [--sheet NAME] [--item-col B] [--summary-cell B3] [--yes Yes]
+    excel-twin coverage BOOK.xlsx [--sheet NAME]
     excel-twin recalc BOOK.xlsx OUT_DIR
     excel-twin same-as-git FILE [FILE ...] [--ref HEAD]
 """
@@ -19,6 +20,11 @@ def main(argv: list[str] | None = None) -> int:
     for name, default in (("sheet", "Reconciliation"), ("item-col", "B"), ("summary-cell", "B3"), ("yes", "Yes")):
         c.add_argument(f"--{name}", default=default)
     c.add_argument("--first-row", type=int, default=7)
+    v = sub.add_parser("coverage", help="how many formulas the Reconciliation sheet reaches")
+    v.add_argument("workbook", type=Path)
+    v.add_argument("--sheet", default="Reconciliation")
+    v.add_argument("--workbook-col", default="E")
+    v.add_argument("--first-row", type=int, default=7)
     r = sub.add_parser("recalc", help="recalculate a copy with LibreOffice")
     r.add_argument("workbook", type=Path)
     r.add_argument("out_dir", type=Path)
@@ -34,6 +40,11 @@ def main(argv: list[str] | None = None) -> int:
         report = reconcile.check(values, layout=layout)
         report.print()
         return 0 if report.ok else 1
+    if a.command == "coverage":
+        from . import coverage
+        layout = reconcile.Layout(sheet=a.sheet, workbook_col=a.workbook_col, first_row=a.first_row)
+        coverage.coverage(coverage.formulas_from_file(a.workbook), layout).print()
+        return 0
     if a.command == "recalc":
         from . import recalc
         print(f"recalculated -> {recalc.recalc(a.workbook, a.out_dir)}")

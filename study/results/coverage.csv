@@ -1,0 +1,109 @@
+workbook,sheet,covered,formulas
+ai-act-hr-readiness-kit,COVER,0,1
+ai-act-hr-readiness-kit,SUMMARY,9,32
+ai-act-hr-readiness-kit,REGISTER,48,48
+ai-act-hr-readiness-kit,OBLIGATIONS,195,231
+ai-act-hr-readiness-kit,WORKERS,260,296
+ai-act-hr-readiness-kit,SUPPLIER,208,244
+ai-act-hr-readiness-kit,LITERACY,78,114
+ai-act-hr-readiness-kit,FRIA,13,64
+ai-act-hr-readiness-kit,TIMELINE,1,61
+ai-act-hr-readiness-kit,GUIDELINE CASES,85,85
+ai-act-hr-readiness-kit,PROVIDER FILE,3,3
+ai-act-hr-readiness-kit,HEADCOUNT,1,1
+controlli-cedolini,LEGGIMI,0,1
+controlli-cedolini,RIEPILOGO,180,196
+controlli-cedolini,MESE,19500,19750
+controlli-cedolini,F24,30,30
+controlli-cedolini,NOVEMBRE 2026,2273,3000
+controlli-cedolini,ANNO,31,46
+controlli-cedolini,PONTE,219,234
+controlli-cedolini,SCADENZE,9,9
+controlli-cedolini,PARAMETRI,6,6
+engagement-survey-analytics,COVER,0,1
+engagement-survey-analytics,SCORES,63,63
+engagement-survey-analytics,PARTICIPATION,22,22
+engagement-survey-analytics,TEAMS AND EXITS,840,1051
+engagement-survey-analytics,DATA,31347,31347
+equal-value-pay-ranges,COVER,0,1
+equal-value-pay-ranges,SUMMARY,88,102
+equal-value-pay-ranges,EQUAL VALUE,336,392
+equal-value-pay-ranges,IMPLEMENTATION,110248,113699
+equal-value-pay-ranges,STRUCTURE,366,450
+equal-value-pay-ranges,JOB ADS,1872,1872
+equal-value-pay-ranges,LEGAL FLOORS,333,335
+equal-value-pay-ranges,EMPLOYEES,62014,68860
+equal-value-pay-ranges,ROLES,156,252
+equal-value-pay-ranges,CURRENT BANDS,282,282
+equal-value-pay-ranges,MARKET,189,189
+equal-value-pay-ranges,SETTINGS,1,1
+hr-people-analytics,COVER,0,1
+hr-people-analytics,TURNOVER,105,105
+hr-people-analytics,WARNING SIGNS,30,52
+hr-people-analytics,PAY GAP,17,17
+hr-people-analytics,CATEGORIES,218,218
+hr-people-analytics,DATA,40000,40000
+hr-people-analytics,SETTINGS,1,1
+job-architecture-and-levelling,COVER,0,1
+job-architecture-and-levelling,SUMMARY,38,62
+job-architecture-and-levelling,ARCHITECTURE,49,56
+job-architecture-and-levelling,ROLES,1584,1584
+job-architecture-and-levelling,BIAS,549,591
+job-architecture-and-levelling,ROBUSTNESS,1184,1248
+job-architecture-and-levelling,SENSITIVITY,261,333
+job-architecture-and-levelling,GUIDE,0,28
+job-architecture-and-levelling,ADJUSTMENTS,53,53
+job-architecture-and-levelling,SUBFACTORS,28,30
+job-architecture-and-levelling,KIT,72,72
+job-architecture-and-levelling,SETTINGS,1,2
+pay-transparency-readiness-kit,COVER,0,1
+pay-transparency-readiness-kit,SUMMARY,4,57
+pay-transparency-readiness-kit,ARTICLE 9,235,239
+pay-transparency-readiness-kit,CATEGORIES,505,534
+pay-transparency-readiness-kit,ITALY,109,133
+pay-transparency-readiness-kit,REGISTER,24,61
+pay-transparency-readiness-kit,BENCHMARK,12,12
+pay-transparency-readiness-kit,OBLIGATIONS,8,20
+pay-transparency-readiness-kit,READINESS,3,3
+pay-transparency-readiness-kit,JOB EVALUATION,72,72
+pay-transparency-readiness-kit,PAYROLL,51645,51645
+pay-transparency-readiness-kit,SETTINGS,0,1
+recruiting-funnel-analytics,FUNNEL,81,81
+recruiting-funnel-analytics,FAIRNESS,238,238
+recruiting-funnel-analytics,CHANNELS,86,101
+recruiting-funnel-analytics,DRIVERS,1,1
+recruiting-funnel-analytics,HIRES,4295,4295
+strategic-workforce-plan,SUMMARY,27,27
+strategic-workforce-plan,DRIVERS,4,4
+strategic-workforce-plan,SUPPLY,1872,2160
+strategic-workforce-plan,DEMAND,1008,1152
+strategic-workforce-plan,HIRES,1728,2016
+vimeo-growth-case,COVER,0,1
+vimeo-growth-case,SUMMARY,1,8
+vimeo-growth-case,BUSINESS CASE,48,57
+vimeo-growth-case,SENSITIVITY,238,239
+vimeo-growth-case,TEST DESIGN,32,32
+vimeo-growth-case,TEST READOUT,12,12
+vimeo-growth-case,VALUE OF TEST,35,35
+vimeo-growth-case,BRIDGE,90,108
+vimeo-growth-case,SEGMENTS,103,103
+vimeo-growth-case,P&L,54,60
+workforce-cost-model,COVER,0,1
+workforce-cost-model,DASHBOARD,72,192
+workforce-cost-model,SCENARIOS,240,261
+workforce-cost-model,OUTLOOK VS BUDGET,82,112
+workforce-cost-model,VARIANCE FY26,252,260
+workforce-cost-model,ACTUALS FY26,684,752
+workforce-cost-model,BUDGET FY26,696,696
+workforce-cost-model,DRIVERS FY27,192,192
+workforce-cost-model,FY27 BASE,1947,2023
+workforce-cost-model,FY27 HIRING FREEZE,1947,2023
+workforce-cost-model,FY27 HIGH ATTRITION,1947,2023
+workforce-cost-model,FY27 PAY EQUITY FIRST,1947,2023
+workforce-cost-model,FY27 COST PRESSURE,1947,2023
+workforce-cost-model,ACTUALS FY27,4,4
+workforce-cost-model,OUTLOOK FY27,1792,1984
+workforce-cost-model,PLAN FY27,1871,1999
+workforce-cost-model,BACKTEST,56,95
+workforce-cost-model,ROSTER,40000,44000
+workforce-cost-model,SETTINGS,9,9

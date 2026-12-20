@@ -1,0 +1,69 @@
+# Publishes the browser demo to GitHub Pages at /tool/: the check and the coverage on a workbook the visitor opens,
+# the study of planted errors, and the eleven portfolio workbooks as examples, recalculated here by LibreOffice.
+name: site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - web/**
+      - study/**
+      - src/**
+      - site-assets/**
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install LibreOffice
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libreoffice-calc
+      - run: pip install .
+
+      - name: Assemble the site
+        run: |
+          mkdir -p site/tool
+          cp -R web/* site/tool/
+          cp site-assets/og.png site/og.png
+          # the root sends visitors to the demo; the README stays the project's front page on GitHub
+          cat > site/index.html <<'HTML'
+          <!doctype html><meta charset="utf-8"><title>excel-twin</title>
+          <meta http-equiv="refresh" content="0; url=tool/"><link rel="canonical" href="tool/">
+          <a href="tool/">excel-twin in the browser</a>
+          HTML
+
+      - name: Recalculate the example workbooks
+        run: python study/examples.py site/tool/examples
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    # A separate job: a re-run of a failed deploy reuses the build's artifact instead of
+    # uploading a second one, and a transient "Fetching artifact metadata" error is one click.
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
