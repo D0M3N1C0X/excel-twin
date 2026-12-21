@@ -1,0 +1,15 @@
+name: Idea
+description: Something excel-twin should check, follow or report.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What do you need to know about a workbook that excel-twin does not tell you today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like

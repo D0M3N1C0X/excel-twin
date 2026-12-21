@@ -63,6 +63,31 @@ jobs:
           node-version: "22"
       - run: node tests/js/check_engine.mjs
 
+  action:
+    # the GitHub Action in action.yml, as a user would call it: a good workbook passes, a broken one fails
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install . && mkdir -p demo && excel-twin example demo/good.xlsx && excel-twin example demo/broken.xlsx --break
+      - name: A good workbook passes
+        uses: ./
+        with:
+          workbooks: demo/good.xlsx
+          min-coverage: "0.9"
+      - name: A broken workbook fails
+        id: broken
+        continue-on-error: true
+        uses: ./
+        with:
+          workbooks: demo/broken.xlsx
+          engine: formulas
+      - name: The broken workbook was caught
+        if: steps.broken.outcome != 'failure'
+        run: echo "::error::the action passed a workbook with a wrong formula" && exit 1
+
   build:
     runs-on: ubuntu-latest
     steps:

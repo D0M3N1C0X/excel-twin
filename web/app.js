@@ -15,11 +15,19 @@ const dict = {
     openSub: "An .xlsx with a Reconciliation sheet: one row per figure, the Python value in column D, a live formula in E, a match column in G.",
     dropTitle: "Choose a workbook or drop it here", dropSub: ".xlsx saved by Excel, LibreOffice or Google Sheets",
     openExample: "Open the example", examplePick: "{repo} · {checks} checks",
-    exampleNote: "The examples are the eleven workbooks of this portfolio, recalculated by LibreOffice when this page was published.",
+    exBroken: "A small payroll with one formula typed wrong", exGood: "The same payroll, correct",
+    exampleNote: "The payroll is the one “excel-twin example” writes; the others are the eleven workbooks of this portfolio. All were recalculated by LibreOffice when this page was published.",
     advanced: "The sheet has another layout", oSheet: "Sheet", oSheetHint: "Found by name when left empty", oFirst: "First row",
     oItem: "Item column", oWb: "Formula column", oMatch: "Match column", oYes: "Word for a match", oYesHint: "Read from the sheet when left empty",
     reading: "Reading {name}…", loaded: "{name}: {sheets} sheets, {formulas} formulas.",
     noSheet: "No Reconciliation sheet found. Name it in “The sheet has another layout”.",
+    scanTitle: "No Reconciliation sheet: {n} formulas scanned, no formula errors",
+    scanBadTitle: "No Reconciliation sheet: {e} of {n} formulas end in an error",
+    scanSub: "Formula errors were looked for in every cell. To compare the figures with a model, add a Reconciliation sheet (below), or name it in “The sheet has another layout”.",
+    kFormulas: "Formulas", kSheets: "Sheets",
+    startTitle: "Add a Reconciliation sheet in five lines",
+    startSub: "Without one, only formula errors can be found. With one, every figure your Python model computed is compared with the cell that should show it, inside the workbook itself.",
+    startLink: "The full guide on GitHub",
     noValues: "This file has formulas but no saved results: it was written by a script and never calculated. Open and save it once in Excel or LibreOffice, or run excel-twin recalc, then open it here.",
     notXlsx: "This is not an .xlsx workbook: {err}", exampleMissing: "The example could not be loaded ({err}).",
     okTitle: "All {n} checks match, and no cell holds a formula error",
@@ -77,11 +85,19 @@ const dict = {
     openSub: "Un .xlsx con un foglio di riconciliazione: una riga per cifra, il valore Python in colonna D, una formula viva in E, una colonna di confronto in G.",
     dropTitle: "Scegli un workbook o trascinalo qui", dropSub: ".xlsx salvato da Excel, LibreOffice o Google Fogli",
     openExample: "Apri l'esempio", examplePick: "{repo} · {checks} controlli",
-    exampleNote: "Gli esempi sono gli undici workbook di questo portfolio, ricalcolati da LibreOffice quando la pagina è stata pubblicata.",
+    exBroken: "Un piccolo cedolino con una formula sbagliata", exGood: "Lo stesso cedolino, corretto",
+    exampleNote: "Il cedolino è quello che scrive “excel-twin example”; gli altri sono gli undici workbook di questo portfolio. Tutti ricalcolati da LibreOffice quando la pagina è stata pubblicata.",
     advanced: "Il foglio ha un'altra struttura", oSheet: "Foglio", oSheetHint: "Se vuoto, cercato per nome", oFirst: "Prima riga",
     oItem: "Colonna della voce", oWb: "Colonna della formula", oMatch: "Colonna del confronto", oYes: "Parola per «uguale»", oYesHint: "Se vuota, letta dal foglio",
     reading: "Leggo {name}…", loaded: "{name}: {sheets} fogli, {formulas} formule.",
     noSheet: "Nessun foglio di riconciliazione trovato. Indicalo in «Il foglio ha un'altra struttura».",
+    scanTitle: "Nessun foglio di riconciliazione: {n} formule controllate, nessun errore di formula",
+    scanBadTitle: "Nessun foglio di riconciliazione: {e} formule su {n} finiscono in errore",
+    scanSub: "Gli errori di formula sono stati cercati in ogni cella. Per confrontare le cifre con un modello, aggiungi un foglio di riconciliazione (qui sotto), o indicalo in «Il foglio ha un'altra struttura».",
+    kFormulas: "Formule", kSheets: "Fogli",
+    startTitle: "Aggiungi un foglio di riconciliazione in cinque righe",
+    startSub: "Senza, si trovano solo gli errori di formula. Con il foglio, ogni cifra calcolata dal modello Python viene confrontata con la cella che dovrebbe mostrarla, dentro il workbook stesso.",
+    startLink: "La guida completa su GitHub",
     noValues: "Questo file ha formule ma nessun risultato salvato: è stato scritto da uno script e mai calcolato. Aprilo e salvalo una volta in Excel o LibreOffice, oppure esegui excel-twin recalc, poi aprilo qui.",
     notXlsx: "Questo non è un workbook .xlsx: {err}", exampleMissing: "Non riesco a caricare l'esempio ({err}).",
     okTitle: "Tutti i {n} controlli tornano, e nessuna cella ha un errore di formula",
@@ -180,12 +196,18 @@ function layoutFor(b) {
 function run() {
   if (!book) return;
   const layout = layoutFor(book.data);
-  if (!layout || !book.data.sheetNames.some((n) => n.toUpperCase() === layout.sheet.toUpperCase())) {
-    $("risultati").style.display = "none"; message(t("noSheet"), "error"); return;
-  }
-  const rec = layout.sheet.toUpperCase();
   const calculated = [...book.data.formulas.keys()].some((k) => book.data.values.has(k));
   if (book.data.formulas.size && !calculated) { $("risultati").style.display = "none"; message(t("noValues"), "error"); return; }
+  if (!layout || !book.data.sheetNames.some((n) => n.toUpperCase() === layout.sheet.toUpperCase())) {
+    if ($("o-sheet").value.trim()) { $("risultati").style.display = "none"; message(t("noSheet"), "error"); return; }
+    // any workbook: no figures to compare, but every cell can still be scanned for formula errors
+    const r = check(book.data.values, { ...DEFAULT_LAYOUT, sheet: "\u0000" });
+    result = { scan: true, r };
+    message(t("loaded", { name: book.name, sheets: book.data.sheetNames.length, formulas: i18n.number(book.data.formulas.size) }));
+    render();
+    return;
+  }
+  const rec = layout.sheet.toUpperCase();
   const r = check(book.data.values, layout);
   const c = coverage(book.data.formulas, layout);
   const uncovered = [...book.data.formulas.keys()].filter((k) => !k.startsWith(`${rec}\t`) && !c.covered.has(k));
@@ -198,23 +220,34 @@ function run() {
 
 function render() {
   if (!result) return;
-  const { layout, r, c, uncovered } = result;
+  const { layout, r, c, uncovered, scan } = result;
   $("risultati").style.display = "block";
   const bad = r.mismatches.length, errs = r.formulaErrors.length;
+  for (const id of ["cov-card", "rows-card", "un-card"]) $(id).hidden = !!scan;
+  $("start-card").hidden = !scan;
   const icon = r.ok ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg>'
     : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 7v6M12 16.5v.5"/></svg>';
   let title, sub;
-  if (!r.checks) { title = t("noRows", { row: layout.firstRow }); sub = ""; }
+  if (scan) {
+    const n = i18n.number(book.data.formulas.size);
+    title = errs ? t("scanBadTitle", { e: i18n.number(errs), n }) : t("scanTitle", { n }); sub = t("scanSub");
+  } else if (!r.checks) { title = t("noRows", { row: layout.firstRow }); sub = ""; }
   else if (r.ok) { title = t("okTitle", { n: i18n.number(r.checks) }); sub = t("okSub"); }
   else { title = bad ? t("badTitle", { bad: i18n.number(bad), n: i18n.number(r.checks) }) : t("badErrTitle", { e: i18n.number(errs) }); sub = t("badSub"); }
-  $("verdict").className = `verdict ${r.ok ? "is-good" : "is-bad"}`;
+  $("verdict").className = `verdict ${(scan ? !errs : r.ok) ? "is-good" : "is-bad"}`;
   $("verdict").innerHTML = `${icon}<div><strong>${esc(title)}</strong><span>${esc(sub)}</span></div>`;
   const kpi = (k, v, cls = "") => `<div class="s-kpi ${cls}"><div class="k">${esc(t(k))}</div><div class="v">${esc(v)}</div></div>`;
+  const names = new Map(book.data.sheetNames.map((n) => [n.toUpperCase(), n]));
+  if (scan) {
+    $("kpis").innerHTML = kpi("kSheets", i18n.number(book.data.sheetNames.length)) + kpi("kFormulas", i18n.number(book.data.formulas.size))
+      + kpi("kErr", i18n.number(errs), errs ? "is-bad" : "is-good");
+    renderErrors(r, names);
+    return;
+  }
   $("kpis").innerHTML = kpi("kChecks", i18n.number(r.checks)) + kpi("kBad", i18n.number(bad), bad ? "is-bad" : "is-good")
     + kpi("kErr", i18n.number(errs), errs ? "is-bad" : "is-good") + kpi("kReach", c.formulas ? i18n.percent(c.share, 1) : "–");
 
   $("cov-sub").textContent = t("covSub", { c: i18n.number(c.covered.size), n: i18n.number(c.formulas) });
-  const names = new Map(book.data.sheetNames.map((n) => [n.toUpperCase(), n]));
   $("bars").innerHTML = c.bySheet.map(([s, cv, n]) => {
     const share = n ? cv / n : 0;
     const label = cv ? t("sheetOf", { c: i18n.number(cv), n: i18n.number(n) }) : t("sheetNone", { n: i18n.number(n) });
@@ -231,15 +264,20 @@ function render() {
     : `<tbody><tr><td class="l">${esc(t("allMatch"))}</td></tr></tbody>`;
   $("more-rows").hidden = lines.length <= showRows;
 
-  $("errors-card").hidden = !errs;
-  $("errors").innerHTML = `<thead><tr><th class="l">${t("hSheet")}</th><th class="l">${t("hCell")}</th><th class="l">${t("hValue")}</th><th class="l">${t("hFormula")}</th></tr></thead><tbody>`
-    + r.formulaErrors.slice(0, 200).map((e) => `<tr><td class="l">${esc(names.get(e.sheet) ?? e.sheet)}</td><td class="l">${esc(e.ref)}</td><td class="l">${esc(e.value)}</td><td class="f">${esc(book.data.formulas.get(`${e.sheet}\t${e.ref}`) ?? "")}</td></tr>`).join("") + "</tbody>";
+  renderErrors(r, names);
+
 
   $("uncovered").innerHTML = uncovered.length ? `<thead><tr><th class="l">${t("hSheet")}</th><th class="l">${t("hCell")}</th><th class="l">${t("hFormula")}</th><th>${t("hValue")}</th></tr></thead><tbody>`
     + uncovered.slice(0, showUn).map((k) => { const [s, ref] = split(k); return `<tr><td class="l">${esc(names.get(s) ?? s)}</td><td class="l">${esc(ref)}</td><td class="f">${esc(book.data.formulas.get(k))}</td><td>${esc(fmt(book.data.values.get(k)))}</td></tr>`; }).join("") + "</tbody>"
     : `<tbody><tr><td class="l">${esc(t("unNone"))}</td></tr></tbody>`;
   $("more-un").hidden = uncovered.length <= showUn;
   $("dl-un").hidden = !uncovered.length;
+}
+
+function renderErrors(r, names) {
+  $("errors-card").hidden = !r.formulaErrors.length;
+  $("errors").innerHTML = `<thead><tr><th class="l">${t("hSheet")}</th><th class="l">${t("hCell")}</th><th class="l">${t("hValue")}</th><th class="l">${t("hFormula")}</th></tr></thead><tbody>`
+    + r.formulaErrors.slice(0, 200).map((e) => `<tr><td class="l">${esc(names.get(e.sheet) ?? e.sheet)}</td><td class="l">${esc(e.ref)}</td><td class="l">${esc(e.value)}</td><td class="f">${esc(book.data.formulas.get(`${e.sheet}\t${e.ref}`) ?? "")}</td></tr>`).join("") + "</tbody>";
 }
 
 $("row-filter").addEventListener("click", (e) => { const f = e.target.closest("button")?.dataset.f; if (f) { rowFilter = f; showRows = PAGE; render(); } });
@@ -285,7 +323,8 @@ drop.addEventListener("drop", async (e) => {
 function fillExamples() {
   const sel = $("example");
   const keep = sel.value;
-  sel.innerHTML = (study?.books ?? []).map((b) => `<option value="${esc(b.file)}">${esc(t("examplePick", { repo: b.repo, checks: i18n.number(b.checks) }))}</option>`).join("");
+  sel.innerHTML = [["payroll_broken.xlsx", t("exBroken")], ["payroll.xlsx", t("exGood")]]
+    .map(([f, label]) => `<option value="${f}">${esc(label)}</option>`).join("") + (study?.books ?? []).map((b) => `<option value="${esc(b.file)}">${esc(t("examplePick", { repo: b.repo, checks: i18n.number(b.checks) }))}</option>`).join("");
   if (keep) sel.value = keep;
 }
 $("open-example").addEventListener("click", async () => {

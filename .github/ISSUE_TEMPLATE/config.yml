@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/D0M3N1C0X/excel-twin/security/advisories/new
+    about: Report it privately, not as an issue.
+  - name: Try it first in the browser
+    url: https://d0m3n1c0x.github.io/excel-twin/tool/
+    about: Open a workbook and see the check, with nothing uploaded.

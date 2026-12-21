@@ -11,7 +11,7 @@
   .seg button { font: 600 15px var(--font); border: 0; background: transparent; color: var(--ink-2); min-height: 40px;
     padding: 0 16px; border-radius: 10px; cursor: pointer; }
   .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
-  .panel[hidden] { display: none; }
+  [hidden] { display: none !important; }
   .note { color: var(--muted); font-size: 14px; }
   .or { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
   .or select { width: auto; min-width: 260px; flex: 1 1 260px; }
@@ -53,6 +53,8 @@
   .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .lead-num { font: 700 44px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
   #risultati, #study-body { display: none; }
+  pre.code { background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: var(--radius-s); padding: 14px 16px;
+    overflow-x: auto; font: 13px/1.6 var(--mono); margin: 0 0 12px; }
   @media (max-width: 640px) {
     .bar { grid-template-columns: 1fr auto; row-gap: 6px; padding: 6px 4px; }
     .bar .track { grid-column: 1 / -1; grid-row: 2; }
@@ -104,7 +106,7 @@
         <select class="s-select" id="example" aria-label="Portfolio workbook"></select>
         <button type="button" class="s-btn" id="open-example" data-i18n="openExample">Open the example</button>
       </div>
-      <p class="note" data-i18n="exampleNote">The examples are the eleven workbooks of this portfolio, recalculated by LibreOffice when this page was published.</p>
+      <p class="note" data-i18n="exampleNote">The payroll is the one “excel-twin example” writes; the others are the eleven workbooks of this portfolio. All were recalculated by LibreOffice when this page was published.</p>
       <details class="adv">
         <summary data-i18n="advanced">The sheet has another layout</summary>
         <div class="s-fields">
@@ -123,14 +125,26 @@
       <div class="verdict" id="verdict" role="status"></div>
       <div class="s-kpis" id="kpis"></div>
 
-      <div class="s-card">
+      <div class="s-card" id="start-card" hidden>
+        <h2 data-i18n="startTitle">Add a Reconciliation sheet in five lines</h2>
+        <p class="s-sub" data-i18n="startSub">Without one, only formula errors can be found. With one, every figure your Python model computed is compared with the cell that should show it, inside the workbook itself.</p>
+        <pre class="code"><code>pip install excel-twin
+
+import excel_twin as et
+rec = et.Reconciliation()
+rec.add("Model!B3", revenue, item="Revenue")   # what Python computed
+rec.write(wb); wb.save("model.xlsx")</code></pre>
+        <p class="note"><a href="https://github.com/D0M3N1C0X/excel-twin#use" data-i18n="startLink">The full guide on GitHub</a></p>
+      </div>
+
+      <div class="s-card" id="cov-card">
         <h2 data-i18n="covTitle">Which formulas the checks reach</h2>
         <p class="s-sub" id="cov-sub"></p>
         <div class="bars" id="bars"></div>
         <p class="note" data-i18n="covNote">A formula is reached when at least one checked figure depends on it, directly or through other formulas. A range counts every formula inside it, so the share is an upper bound. INDIRECT, OFFSET and named ranges are not followed.</p>
       </div>
 
-      <div class="s-card">
+      <div class="s-card" id="rows-card">
         <h2 data-i18n="rowsTitle">The reconciliation, row by row</h2>
         <div class="s-filters">
           <div class="seg" role="group" id="row-filter" style="margin:0">
@@ -147,7 +161,7 @@
         <div class="s-table-wrap"><table class="s-table" id="errors"></table></div>
       </div>
 
-      <div class="s-card">
+      <div class="s-card" id="un-card">
         <h2 data-i18n="unTitle">Formulas no check reaches</h2>
         <p class="s-sub" data-i18n="unSub">An error here changes what a reader sees and still passes the reconciliation. Add a row for the figures that matter, or accept the risk knowingly.</p>
         <div class="s-table-wrap"><table class="s-table" id="uncovered"></table></div>

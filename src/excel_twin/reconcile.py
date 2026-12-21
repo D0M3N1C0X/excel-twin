@@ -48,6 +48,26 @@ class Report:
         print(f"reconciliation: {self.checks - len(self.mismatches)} of {self.checks} match")
         print(f"summary cell: {self.summary}")
 
+    def markdown(self, name: str = "workbook") -> str:
+        """The result as Markdown, for a CI job summary or a pull request comment."""
+        head = (f"### ✅ {name}: all {self.checks:,} checks match" if self.ok else
+                f"### ❌ {name}: {len(self.mismatches):,} of {self.checks:,} checks do not match, "
+                f"{len(self.formula_errors):,} formula errors")
+        lines = [head, ""]
+        if self.mismatches:
+            lines += ["| Area | Item | Python | Workbook |", "|---|---|---:|---:|"]
+            lines += ["| " + " | ".join(_cell(v) for v in m) + " |" for m in self.mismatches[:50]]
+            lines.append("")
+        if self.formula_errors:
+            lines += ["| Sheet | Cell | Error |", "|---|---|---|"]
+            lines += [f"| {_cell(s)} | {r} | {_cell(v)} |" for s, r, v in self.formula_errors[:50]]
+            lines.append("")
+        return "\n".join(lines)
+
+
+def _cell(v: object) -> str:
+    return "" if v is None else str(v).replace("|", "\\|").replace("\n", " ")
+
 
 DEFAULT = Layout()
 

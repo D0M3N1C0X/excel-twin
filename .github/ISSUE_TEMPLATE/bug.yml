@@ -1,0 +1,25 @@
+name: Something is wrong
+description: A check, a coverage figure or the demo gives a wrong answer, or something fails.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command or code you ran, what it printed, and what you expected.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: workbook
+    attributes:
+      label: Workbook
+      description: Attach the smallest .xlsx that shows it. Never attach real personal or client data.
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: "excel-twin, Python, and the engine (LibreOffice version, `formulas`, or the browser demo)."
+      placeholder: "excel-twin 0.3.0, Python 3.13, LibreOffice 25.8"
+    validations:
+      required: true

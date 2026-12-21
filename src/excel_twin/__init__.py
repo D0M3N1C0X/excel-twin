@@ -10,6 +10,7 @@ match while no cell holds a formula error.
     recalc        recalculate a copy with LibreOffice, so formulas carry values
     evaluate      read calculated values, or calculate in pure Python with Excel's rounding
     reconcile     the layout of the Reconciliation sheet and the check itself
+    write         write the Reconciliation sheet from Python
     coverage      which formulas the Reconciliation sheet reaches, and which it never compares
     mutate        plant one known error in a copy, to measure what the check can see
 """
@@ -18,8 +19,9 @@ from .coverage import Coverage, formulas_from_file
 from .determinism import differences, normalise, same_content
 from .evaluate import excel_round, values_from_formulas, values_from_saved
 from .reconcile import ERRORS, Layout, Report, Values, check, count_checks, labelled_rows
+from .write import Reconciliation
 
-__all__ = ["ERRORS", "Coverage", "Layout", "Report", "Values", "check", "count_checks", "coverage", "differences",
-           "excel_round", "formulas_from_file", "labelled_rows", "mutate", "normalise", "same_content",
+__all__ = ["ERRORS", "Coverage", "Layout", "Reconciliation", "Report", "Values", "check", "count_checks", "coverage",
+           "differences", "excel_round", "formulas_from_file", "labelled_rows", "mutate", "normalise", "same_content",
            "values_from_formulas", "values_from_saved"]
-__version__ = "0.2.0"
+__version__ = "0.3.0"

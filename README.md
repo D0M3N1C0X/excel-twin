@@ -9,7 +9,8 @@
   <a href="#what-a-check-catches">What it catches</a> ·
   <a href="#the-idea">How it works</a> ·
   <a href="#used-in">Where it runs</a> ·
-  <a href="CHANGELOG.md">Changelog</a>
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
 <p align="center">
@@ -51,6 +52,8 @@ anywhere holds a formula error (`#REF!`, `#DIV/0!`, …).
 | `recalc` | Recalculates a copy with LibreOffice through a one-line Basic macro in a throwaway profile, for CI |
 | `determinism` | Byte-stable `.xlsx`: fixed zip timestamps and document dates, and a content comparison that ignores compression |
 | `coverage` | Which formulas the Reconciliation sheet reaches, following references back from every checked cell, and which it never compares |
+| `write` | `Reconciliation`: builds the sheet from (cell, Python value) pairs, with formulas, match column and summary |
+| `example` | The payroll behind `excel-twin example`, built right or with one formula typed wrong |
 | `mutate` | Plants one known error in a copy (seven kinds, from a range one row short to a value pasted over its formula), to measure what the check can see |
 
 ## One bug it corrects
@@ -79,13 +82,35 @@ workbook, and the [browser demo](https://d0m3n1c0x.github.io/excel-twin/tool/) s
 
 ## Use
 
+### Try it in one minute
+
 ```bash
-pip install "excel-twin[formulas] @ git+https://github.com/D0M3N1C0X/excel-twin@v0.2.0"
+pip install "excel-twin[formulas] @ git+https://github.com/D0M3N1C0X/excel-twin@v0.3.0"
+excel-twin example payroll.xlsx                    # a small payroll: model, workbook, Reconciliation sheet
+excel-twin check payroll.xlsx --formulas           # 9 of 9 checks match
+excel-twin example broken.xlsx --break             # the same payroll with one formula typed wrong
+excel-twin check broken.xlsx --formulas            # 2 of 9 do not match: Chiara's charges and the total
 ```
+
+Or open either file in the [browser demo](https://d0m3n1c0x.github.io/excel-twin/tool/): nothing is uploaded.
+
+### Add a Reconciliation sheet to your own workbook
 
 ```python
 import excel_twin as et
+from openpyxl import load_workbook
 
+wb = load_workbook("model.xlsx")
+rec = et.Reconciliation()
+rec.add("Model!B3", revenue, item="Revenue", area="Model")      # value your Python code computed
+rec.add("Model!B9", headcount, item="Headcount")
+rec.write(wb)                                                   # writes the sheet: formulas, match column, summary
+wb.save("model.xlsx")
+```
+
+Then check it, in Python or from the shell:
+
+```python
 report = et.check(et.values_from_formulas("model.xlsx"))          # pure Python
 report = et.check(et.values_from_saved("recalculated.xlsx"),      # after LibreOffice or Excel
                   layout=et.Layout(sheet="Riconciliazione", yes="Sì"))
@@ -96,10 +121,25 @@ assert report.ok
 ```bash
 excel-twin recalc deliverables/model.xlsx build/        # LibreOffice
 excel-twin check build/model.xlsx                        # saved values
+excel-twin check deliverables/model.xlsx --recalc        # recalculate with LibreOffice, then check
 excel-twin check deliverables/model.xlsx --formulas      # pure Python
-excel-twin coverage deliverables/model.xlsx              # which formulas no reconciliation row reaches
+excel-twin check model.xlsx --summary report.md          # also write the result as Markdown
+excel-twin coverage deliverables/model.xlsx --min 0.9    # fail if fewer than 90% of formulas are reached
 excel-twin same-as-git deliverables/model.xlsx           # rebuilt file has the committed content
 ```
+
+### On every push, as a GitHub Action
+
+```yaml
+- uses: D0M3N1C0X/excel-twin@v0.3.0
+  with:
+    workbooks: deliverables/*.xlsx
+    min-coverage: "0.9"          # optional
+```
+
+It recalculates each workbook with LibreOffice (or `engine: formulas`, no install), fails the job on a mismatch or a
+formula error, and writes the result to the job summary. Inputs: `workbooks`, `sheet`, `yes`, `item-col`, `engine`,
+`min-coverage`, `python-version` ([action.yml](action.yml)).
 
 ## Used in
 
