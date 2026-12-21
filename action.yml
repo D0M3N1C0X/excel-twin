@@ -51,7 +51,9 @@ runs:
         fi
     - name: Install excel-twin
       shell: bash
-      run: pip install --quiet "${{ github.action_path }}[formulas]"
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: pip install --quiet "${ACTION_PATH}[formulas]"
     - name: Check
       shell: bash
       env:
