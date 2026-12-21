@@ -114,3 +114,56 @@ def test_a_pasted_date_stays_a_date(make, tmp_path):
         mutate.plant(path, target, "Model", "B3", when)
         assert mutate._serial(when) == to_excel(when)
         assert et.values_from_formulas(target)[("MODEL", "B3")] == pytest.approx(to_excel(when), rel=1e-14)
+
+
+def test_reconciliation_written_from_python_checks_both_ways(tmp_path):
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "P&L"
+    ws["A1"], ws["B1"], ws["B2"], ws["B3"] = "Revenue", 120.5, "=B1*2", '="ok"'
+    rec = et.Reconciliation().add("'P&L'!B2", 241.0, item="Twice").add("'P&L'!B3", "ok").add("'P&L'!B1", 999)
+    assert rec.write(wb) == 3
+    assert rec.write(wb) == 3                     # writing again replaces the sheet
+    assert wb.sheetnames == ["P&L", "Reconciliation"]
+    path = tmp_path / "w.xlsx"
+    wb.save(path)
+    report = et.check(et.values_from_formulas(path))
+    assert report.checks == 3 and [m[1] for m in report.mismatches] == ["'P&L'!B1"]
+    assert report.summary == "1 of 3 checks do not match"
+    assert "| P&L | 'P&L'!B1 | 999 | 120.5 |" in report.markdown("w.xlsx")
+    assert cov.coverage(cov.formulas_from_file(path)).share == 1.0
+
+
+def test_reconciliation_refuses_what_a_cell_cannot_hold():
+    with pytest.raises(ValueError):
+        et.Reconciliation().add("B2", 1)
+    with pytest.raises(TypeError):
+        et.Reconciliation().add("S!B2", [1])
+    with pytest.raises(ValueError):
+        et.Reconciliation().write(None)
+
+
+def test_example_passes_and_its_broken_twin_fails(tmp_path, capsys):
+    good, bad, md = tmp_path / "good.xlsx", tmp_path / "bad.xlsx", tmp_path / "summary.md"
+    assert cli.main(["example", str(good)]) == 0 and cli.main(["example", str(bad), "--break"]) == 0
+    assert cli.main(["check", str(good), "--formulas"]) == 0
+    assert cli.main(["check", str(bad), "--formulas", "--summary", str(md)]) == 1
+    assert "2 of 9 checks do not match" in md.read_text() and "Chiara: charges" in md.read_text()
+    assert cli.main(["coverage", str(good), "--min", "0.99"]) == 0
+    capsys.readouterr()
+
+
+def test_coverage_minimum_fails_below(make, tmp_path, capsys):
+    from openpyxl import load_workbook
+    path, _ = make()
+    wb = load_workbook(path)
+    wb["Model"]["B9"] = "=B3*3"
+    wb.save(path)
+    assert cli.main(["coverage", str(path), "--min", "0.9"]) == 1
+    assert "below the minimum" in capsys.readouterr().out
+
+
+def test_a_passing_report_in_markdown(make):
+    path, _ = make()
+    assert et.check(et.values_from_formulas(path)).markdown("book.xlsx").startswith("### ✅ book.xlsx: all 3 checks")

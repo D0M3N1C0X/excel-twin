@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0 — 2026-12-22
+
+- `Reconciliation` (`excel_twin.write`): build the sheet from Python, one `add("Sheet!B3", value)` per figure; it
+  writes the live formulas, the difference and match columns, a summary cell and conditional formatting.
+- `excel-twin example OUT [--break]`: a small payroll with its Reconciliation sheet, right or with one formula typed
+  wrong, to see a pass and a failure in a minute.
+- `check --recalc` recalculates with LibreOffice before checking; `check --summary FILE` appends the result as
+  Markdown (`Report.markdown`), for a CI job summary.
+- `coverage --min SHARE` fails when fewer formulas than that are reached.
+- A GitHub Action (`uses: D0M3N1C0X/excel-twin@v0.3.0`): recalculate, check and report on every push. CI runs it on
+  the example, both ways.
+- Demo: a workbook without a Reconciliation sheet is still scanned for formula errors, with a start guide; the
+  payroll example opens first.
+
 ## 0.2.0 — 2026-12-17
 
 - `coverage`: which formulas the Reconciliation sheet reaches, following references back from every checked cell

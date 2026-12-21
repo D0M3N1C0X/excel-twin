@@ -1,0 +1,81 @@
+# excel-twin as a GitHub Action: recalculate workbooks with LibreOffice, check their Reconciliation sheets, scan every
+# cell for formula errors, and report in the job summary. One step:
+#
+#   - uses: D0M3N1C0X/excel-twin@v0.3.0
+#     with:
+#       workbooks: deliverables/*.xlsx
+#
+name: excel-twin
+description: Prove an Excel workbook's live formulas reproduce your Python model, on every push.
+author: Domenico Perroni
+branding:
+  icon: check-square
+  color: green
+
+inputs:
+  workbooks:
+    description: Workbooks to check, as a glob or a space-separated list.
+    required: true
+  sheet:
+    description: Name of the Reconciliation sheet.
+    default: Reconciliation
+  yes:
+    description: The word the match column uses for a match.
+    default: "Yes"
+  item-col:
+    description: Column holding each row's label.
+    default: B
+  engine:
+    description: "libreoffice (recalculate with a real spreadsheet engine) or formulas (pure Python, no install)."
+    default: libreoffice
+  min-coverage:
+    description: Fail when a workbook's share of formulas reached by the reconciliation is below this, e.g. 0.9.
+    default: ""
+  python-version:
+    description: Python used to run excel-twin.
+    default: "3.12"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v6
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Install LibreOffice
+      if: inputs.engine == 'libreoffice'
+      shell: bash
+      run: |
+        if ! command -v soffice >/dev/null; then
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libreoffice-calc
+        fi
+    - name: Install excel-twin
+      shell: bash
+      run: pip install --quiet "${{ github.action_path }}[formulas]"
+    - name: Check
+      shell: bash
+      env:
+        WORKBOOKS: ${{ inputs.workbooks }}
+        SHEET: ${{ inputs.sheet }}
+        YES: ${{ inputs.yes }}
+        ITEM_COL: ${{ inputs.item-col }}
+        ENGINE: ${{ inputs.engine }}
+        MIN_COVERAGE: ${{ inputs.min-coverage }}
+      run: |
+        shopt -s nullglob globstar
+        files=( $WORKBOOKS )
+        if [ ${#files[@]} -eq 0 ]; then echo "::error::no workbook matches '$WORKBOOKS'"; exit 1; fi
+        mode=--recalc; [ "$ENGINE" = formulas ] && mode=--formulas
+        failed=0
+        for f in "${files[@]}"; do
+          echo "::group::$f"
+          excel-twin check "$f" $mode --sheet "$SHEET" --yes "$YES" --item-col "$ITEM_COL" \
+            --summary "$GITHUB_STEP_SUMMARY" || failed=1
+          if [ -n "$MIN_COVERAGE" ]; then
+            excel-twin coverage "$f" --sheet "$SHEET" --min "$MIN_COVERAGE" || failed=1
+          else
+            excel-twin coverage "$f" --sheet "$SHEET"
+          fi
+          echo "::endgroup::"
+        done
+        exit $failed
