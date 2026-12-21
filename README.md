@@ -1,7 +1,4 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/D0M3N1C0X/excel-twin/main/site-assets/cover-dark.png">
-  <img alt="excel-twin: prove the spreadsheet matches the model. Eleven analysis repositories reconcile through it, 11,020 figures checked between Python and Excel." src="https://raw.githubusercontent.com/D0M3N1C0X/excel-twin/main/site-assets/cover-light.png">
-</picture>
+<a href="https://d0m3n1c0x.github.io/excel-twin/tool/"><img src="https://raw.githubusercontent.com/D0M3N1C0X/excel-twin/main/site-assets/cover.svg" alt="Same number, two answers. excel-twin proves a spreadsheet matches the Python model behind it." width="100%"></a>
 
 <p align="center">
   <a href="https://d0m3n1c0x.github.io/excel-twin/tool/"><b>Try it in the browser</b></a> ·
