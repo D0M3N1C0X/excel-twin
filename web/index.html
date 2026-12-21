@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>excel-twin · check a workbook against its model</title>
+<meta name="description" content="Open an Excel model with a Reconciliation sheet: every figure is checked against the value Python computed, and you see which formulas no check ever reaches. In the browser, nothing uploaded.">
+<link rel="stylesheet" href="design/strumenti.css">
+<style>
+  .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; background: var(--line-soft); border-radius: 14px; padding: 4px; margin-bottom: 22px; }
+  .seg button { font: 600 15px var(--font); border: 0; background: transparent; color: var(--ink-2); min-height: 40px;
+    padding: 0 16px; border-radius: 10px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .panel[hidden] { display: none; }
+  .note { color: var(--muted); font-size: 14px; }
+  .or { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
+  .or select { width: auto; min-width: 260px; flex: 1 1 260px; }
+  .s-drop .file { font-weight: 600; color: var(--good); }
+  details.adv { margin-top: 16px; } details.adv summary { cursor: pointer; font-weight: 600; font-size: 15px; min-height: 32px; }
+  code, .mono { font-family: var(--mono); font-size: 13px; }
+  .verdict { display: flex; gap: 14px; align-items: flex-start; border-radius: var(--radius); padding: 18px 20px; margin-bottom: 20px; }
+  .verdict svg { flex: none; width: 26px; height: 26px; margin-top: 2px; }
+  .verdict.is-good { background: var(--good-wash); } .verdict.is-good svg { color: var(--good); }
+  .verdict.is-bad { background: var(--bad-wash); } .verdict.is-bad svg { color: var(--bad); }
+  .verdict strong { display: block; font: 700 19px/1.3 var(--font-display); }
+  .verdict span { color: var(--ink-2); font-size: 15px; }
+  /* bars: one series, the share of a sheet's formulas a check reaches */
+  .bars { display: grid; gap: 2px; }
+  .bar { display: grid; grid-template-columns: minmax(110px, 200px) 1fr minmax(118px, auto); gap: 12px; align-items: center;
+    min-height: 34px; padding: 2px 6px; border-radius: 8px; }
+  .bar:hover { background: var(--surface-2); }
+  .bar .name { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar .track { position: relative; height: 12px; background: var(--line-soft); border-radius: 6px; }
+  .bar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: var(--accent); }
+  .bar .num { font-size: 14px; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bar.is-none .name { color: var(--bad); font-weight: 600; }
+  /* stacked bar: caught / missed / no effect, status colours with labels and a legend */
+  .stack { display: flex; gap: 2px; height: 14px; border-radius: 7px; overflow: hidden; background: var(--line-soft); }
+  .stack i { display: block; height: 100%; }
+  .k-caught { background: var(--good); } .k-missed { background: var(--bad); } .k-none { background: var(--line); }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; color: var(--ink-2); margin: 0 0 12px; }
+  .legend span { display: inline-flex; gap: 6px; align-items: center; }
+  .legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .kind { display: grid; grid-template-columns: minmax(150px, 220px) 1fr minmax(130px, auto); gap: 12px; align-items: center; min-height: 38px; }
+  .kind .num { font-size: 14px; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
+  .kind small { display: block; color: var(--muted); font-size: 13px; }
+  .miss { border-top: 1px solid var(--line-soft); padding: 12px 0; }
+  .miss:first-child { border-top: 0; }
+  .miss .f { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; color: var(--ink-2); }
+  .miss .f del { color: var(--bad); text-decoration: none; } .miss .f ins { color: var(--good); text-decoration: none; }
+  td.f { font-family: var(--mono); font-size: 13px; text-align: left; overflow-wrap: anywhere; max-width: 520px; }
+  .round { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-top: 18px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .lead-num { font: 700 44px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+  #risultati, #study-body { display: none; }
+  @media (max-width: 640px) {
+    .bar { grid-template-columns: 1fr auto; row-gap: 6px; padding: 6px 4px; }
+    .bar .track { grid-column: 1 / -1; grid-row: 2; }
+    .kind { grid-template-columns: 1fr; gap: 6px; padding: 8px 0; }
+    .kind .num { text-align: left; }
+    .seg { display: flex; } .seg button { flex: 1 1 auto; }
+  }
+  .callout { border-left: 4px solid var(--accent); background: var(--accent-wash); border-radius: var(--radius-s); padding: 14px 16px; margin: 0 0 16px; }
+  .callout.is-warn { border-color: var(--warn); background: var(--warn-wash); }
+</style>
+</head>
+<body>
+<div class="s-page">
+  <div class="s-top">
+    <a class="s-brand" href="https://github.com/D0M3N1C0X/excel-twin">excel-twin</a>
+    <div class="s-lang" data-lang-switch role="group" aria-label="Language · Lingua">
+      <button type="button" data-lang="en">EN</button><button type="button" data-lang="it">IT</button>
+    </div>
+  </div>
+
+  <header class="s-hero">
+    <p class="s-eyebrow" data-i18n="eyebrow">Python model · Excel workbook · one answer</p>
+    <h1 data-i18n="title">Does your workbook agree with your model?</h1>
+    <p data-i18n="lead">Open an Excel model that carries a Reconciliation sheet. Every figure is checked against the value Python computed, every cell is scanned for formula errors, and you see which formulas no check ever reaches.</p>
+  </header>
+
+  <div class="s-privacy" role="note">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+    <span data-i18n="privacy">The workbook is read in this page and never uploaded. Nothing is kept after you close it except the language.</span>
+  </div>
+
+  <div class="seg" role="group" aria-label="View" id="tabs">
+    <button type="button" data-tab="check" aria-pressed="true" data-i18n="tabCheck">Check a workbook</button>
+    <button type="button" data-tab="study" aria-pressed="false" data-i18n="tabStudy">What a check catches</button>
+    <button type="button" data-tab="round" aria-pressed="false" data-i18n="tabRound">Excel's rounding</button>
+  </div>
+
+  <!-- 1 · check a workbook -->
+  <section class="panel" id="p-check">
+    <div class="s-card">
+      <h2><span class="s-step">1</span><span data-i18n="openTitle">Open a workbook</span></h2>
+      <p class="s-sub" data-i18n="openSub">An .xlsx with a Reconciliation sheet: one row per figure, the Python value in column D, a live formula in E, a match column in G.</p>
+      <label class="s-drop" id="drop">
+        <input type="file" id="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        <strong data-i18n="dropTitle">Choose a workbook or drop it here</strong>
+        <span data-i18n="dropSub">.xlsx saved by Excel, LibreOffice or Google Sheets</span>
+      </label>
+      <div class="or">
+        <select class="s-select" id="example" aria-label="Portfolio workbook"></select>
+        <button type="button" class="s-btn" id="open-example" data-i18n="openExample">Open the example</button>
+      </div>
+      <p class="note" data-i18n="exampleNote">The examples are the eleven workbooks of this portfolio, recalculated by LibreOffice when this page was published.</p>
+      <details class="adv">
+        <summary data-i18n="advanced">The sheet has another layout</summary>
+        <div class="s-fields">
+          <div class="s-field"><label for="o-sheet" data-i18n="oSheet">Sheet</label><input id="o-sheet" placeholder="Reconciliation"><small data-i18n="oSheetHint">Found by name when left empty</small></div>
+          <div class="s-field"><label for="o-first" data-i18n="oFirst">First row</label><input id="o-first" type="number" min="1" value="7"></div>
+          <div class="s-field"><label for="o-item" data-i18n="oItem">Item column</label><input id="o-item" placeholder="B" maxlength="3"></div>
+          <div class="s-field"><label for="o-wb" data-i18n="oWb">Formula column</label><input id="o-wb" value="E" maxlength="3"></div>
+          <div class="s-field"><label for="o-match" data-i18n="oMatch">Match column</label><input id="o-match" value="G" maxlength="3"></div>
+          <div class="s-field"><label for="o-yes" data-i18n="oYes">Word for a match</label><input id="o-yes" placeholder="Yes"><small data-i18n="oYesHint">Read from the sheet when left empty</small></div>
+        </div>
+      </details>
+      <div class="s-msg" id="msg" role="status"></div>
+    </div>
+
+    <div id="risultati">
+      <div class="verdict" id="verdict" role="status"></div>
+      <div class="s-kpis" id="kpis"></div>
+
+      <div class="s-card">
+        <h2 data-i18n="covTitle">Which formulas the checks reach</h2>
+        <p class="s-sub" id="cov-sub"></p>
+        <div class="bars" id="bars"></div>
+        <p class="note" data-i18n="covNote">A formula is reached when at least one checked figure depends on it, directly or through other formulas. A range counts every formula inside it, so the share is an upper bound. INDIRECT, OFFSET and named ranges are not followed.</p>
+      </div>
+
+      <div class="s-card">
+        <h2 data-i18n="rowsTitle">The reconciliation, row by row</h2>
+        <div class="s-filters">
+          <div class="seg" role="group" id="row-filter" style="margin:0">
+            <button type="button" data-f="bad" aria-pressed="true" data-i18n="fBad">Not matching</button>
+            <button type="button" data-f="all" aria-pressed="false" data-i18n="fAll">All rows</button>
+          </div>
+        </div>
+        <div class="s-table-wrap"><table class="s-table" id="rows"></table></div>
+        <div class="s-actions"><button type="button" class="s-btn is-small" id="more-rows" data-i18n="more">Show more</button></div>
+      </div>
+
+      <div class="s-card" id="errors-card">
+        <h2 data-i18n="errTitle">Formula errors</h2>
+        <div class="s-table-wrap"><table class="s-table" id="errors"></table></div>
+      </div>
+
+      <div class="s-card">
+        <h2 data-i18n="unTitle">Formulas no check reaches</h2>
+        <p class="s-sub" data-i18n="unSub">An error here changes what a reader sees and still passes the reconciliation. Add a row for the figures that matter, or accept the risk knowingly.</p>
+        <div class="s-table-wrap"><table class="s-table" id="uncovered"></table></div>
+        <div class="s-actions">
+          <button type="button" class="s-btn is-small" id="more-un" data-i18n="more">Show more</button>
+          <button type="button" class="s-btn is-small is-primary" id="dl-un" data-i18n="download">Download the list (Excel)</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 · the study -->
+  <section class="panel" id="p-study" hidden>
+    <div class="s-card">
+      <h2 data-i18n="stTitle">Known errors, planted on purpose</h2>
+      <p class="s-sub" data-i18n="stSub">A reconciliation proves that two engines agree, not that either is right. To measure what it does see, errors of seven common kinds were planted one at a time in the portfolio's eleven workbooks, each copy was recalculated by LibreOffice, and the check was run. The truth is known for every copy: whether the error changed any value at all.</p>
+      <div class="s-msg" id="st-msg" role="status"></div>
+    </div>
+    <div id="study-body">
+      <div class="s-kpis" id="st-kpis"></div>
+      <div class="callout" id="st-finding"></div>
+      <div class="s-card">
+        <h2 data-i18n="stKinds">By kind of error</h2>
+        <div class="legend" aria-hidden="true">
+          <span><i class="k-caught"></i><span data-i18n="lgCaught">changed a value, caught</span></span>
+          <span><i class="k-missed"></i><span data-i18n="lgMissed">changed a value, missed</span></span>
+          <span><i class="k-none"></i><span data-i18n="lgNone">changed nothing today</span></span>
+        </div>
+        <div id="st-kinds"></div>
+      </div>
+      <div class="s-card">
+        <h2 data-i18n="stBooks">By workbook</h2>
+        <div class="s-table-wrap"><table class="s-table" id="st-books"></table></div>
+      </div>
+      <div class="s-card">
+        <h2 data-i18n="stMisses">What got through</h2>
+        <p class="s-sub" data-i18n="stMissesSub">Every planted error that changed a value and still passed, with the formula before and after.</p>
+        <div id="st-misses"></div>
+        <div class="s-actions"><button type="button" class="s-btn is-small" id="more-miss" data-i18n="more">Show more</button></div>
+      </div>
+      <div class="s-card">
+        <h2 data-i18n="stLimitsTitle">What no reconciliation can see</h2>
+        <p data-i18n="stLimits1">A pasted value shows the right number today and the wrong one after the next refresh: no check run today can tell. And when Python and Excel share a mistake, the same wrong input or the same misread rule, they agree with each other and the reconciliation passes. It proves consistency, not correctness: correctness needs tests against known answers, which each repository carries separately.</p>
+        <p class="note" id="st-method"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 · rounding -->
+  <section class="panel" id="p-round" hidden>
+    <div class="s-card">
+      <h2 data-i18n="rTitle">Half-cent ties: why a Python check can disagree with Excel</h2>
+      <p class="s-sub" data-i18n="rSub">34.245 is stored in binary as 34.24499999…, so rounding the binary number gives 34.24. Excel and LibreOffice first cut to 15 significant digits and then round half away from zero: 34.25. The formulas package rounds in binary; excel-twin replaces its ROUND with Excel's.</p>
+      <div class="s-fields">
+        <div class="s-field"><label for="r-x" data-i18n="rX">Number</label><input id="r-x" inputmode="decimal" value="34.245"></div>
+        <div class="s-field"><label for="r-d" data-i18n="rD">Digits</label><input id="r-d" type="number" min="-10" max="15" value="2"></div>
+      </div>
+      <div class="presets" id="presets"></div>
+      <div class="round">
+        <div class="s-kpi"><div class="k" data-i18n="rExcel">Excel and LibreOffice</div><div class="v" id="r-excel"></div></div>
+        <div class="s-kpi"><div class="k" data-i18n="rNaive">Rounding the binary number</div><div class="v" id="r-naive"></div></div>
+      </div>
+      <p class="note" id="r-verdict" style="margin-top:14px"></p>
+      <p class="note" data-i18n="rFound">Found in a payroll model, where it moved three totals by one cent.</p>
+    </div>
+  </section>
+
+  <footer class="s-foot">
+    <span data-i18n="footBy">Made by Domenico Perroni with an AI coding assistant.</span>
+    <a href="https://github.com/D0M3N1C0X/excel-twin" data-i18n="footRepo">Code and method</a> ·
+    <a href="https://github.com/D0M3N1C0X/excel-twin/blob/main/study/REPORT.md" data-i18n="footReport">The full study</a> ·
+    <a href="https://d0m3n1c0x.github.io/map/#map-excel-twin" data-i18n="footMap">Where it runs in the portfolio</a>
+  </footer>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

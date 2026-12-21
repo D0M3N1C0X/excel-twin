@@ -1,0 +1,7 @@
+{
+  "seed": 20261217,
+  "per_kind": 8,
+  "tolerance": 1e-09,
+  "python": "3.13.18",
+  "libreoffice": "LibreOffice 24.2.7.2 420(Build:2)"
+}

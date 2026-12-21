@@ -1,0 +1,605 @@
+{
+ "run": {
+  "seed": 20261217,
+  "per_kind": 8,
+  "libreoffice": "LibreOffice 24.2.7.2 420(Build:2)"
+ },
+ "totals": {
+  "planted": 540,
+  "changed": 243,
+  "caught": 202,
+  "missed": 41,
+  "none": 297
+ },
+ "finding": {
+  "missed_unreached": 32,
+  "reached_caught": 199,
+  "reached_changed": 208
+ },
+ "kinds": [
+  {
+   "kind": "range_short",
+   "planted": 88,
+   "caught": 40,
+   "missed": 2,
+   "none": 46
+  },
+  {
+   "kind": "ref_shift",
+   "planted": 88,
+   "caught": 46,
+   "missed": 13,
+   "none": 29
+  },
+  {
+   "kind": "operator_swap",
+   "planted": 88,
+   "caught": 58,
+   "missed": 11,
+   "none": 19
+  },
+  {
+   "kind": "constant_nudge",
+   "planted": 80,
+   "caught": 45,
+   "missed": 9,
+   "none": 26
+  },
+  {
+   "kind": "comparison_flip",
+   "planted": 87,
+   "caught": 6,
+   "missed": 0,
+   "none": 81
+  },
+  {
+   "kind": "round_dropped",
+   "planted": 21,
+   "caught": 7,
+   "missed": 6,
+   "none": 8
+  },
+  {
+   "kind": "pasted_value",
+   "planted": 88,
+   "caught": 0,
+   "missed": 0,
+   "none": 88
+  }
+ ],
+ "books": [
+  {
+   "repo": "ai-act-hr-readiness-kit",
+   "file": "ai_act_hr_register.xlsx",
+   "checks": 838,
+   "formulas": 1180,
+   "covered": 901,
+   "planted": 40,
+   "changed": 16,
+   "caught": 7,
+   "missed": 9
+  },
+  {
+   "repo": "controlli-cedolini",
+   "file": "foglio_controllo_cedolini.xlsx",
+   "checks": 1789,
+   "formulas": 23272,
+   "covered": 22248,
+   "planted": 56,
+   "changed": 18,
+   "caught": 12,
+   "missed": 6
+  },
+  {
+   "repo": "engagement-survey-analytics",
+   "file": "engagement_survey.xlsx",
+   "checks": 286,
+   "formulas": 32484,
+   "covered": 32272,
+   "planted": 56,
+   "changed": 34,
+   "caught": 27,
+   "missed": 7
+  },
+  {
+   "repo": "equal-value-pay-ranges",
+   "file": "equal_value_pay_ranges.xlsx",
+   "checks": 2117,
+   "formulas": 186435,
+   "covered": 175885,
+   "planted": 48,
+   "changed": 20,
+   "caught": 19,
+   "missed": 1
+  },
+  {
+   "repo": "hr-people-analytics",
+   "file": "people_analytics.xlsx",
+   "checks": 121,
+   "formulas": 40394,
+   "covered": 40371,
+   "planted": 48,
+   "changed": 27,
+   "caught": 22,
+   "missed": 5
+  },
+  {
+   "repo": "job-architecture-and-levelling",
+   "file": "job_architecture.xlsx",
+   "checks": 2486,
+   "formulas": 4060,
+   "covered": 3819,
+   "planted": 48,
+   "changed": 20,
+   "caught": 16,
+   "missed": 4
+  },
+  {
+   "repo": "pay-transparency-readiness-kit",
+   "file": "pay_transparency_model.xlsx",
+   "checks": 582,
+   "formulas": 52778,
+   "covered": 52617,
+   "planted": 48,
+   "changed": 19,
+   "caught": 15,
+   "missed": 4
+  },
+  {
+   "repo": "recruiting-funnel-analytics",
+   "file": "recruiting_funnel.xlsx",
+   "checks": 138,
+   "formulas": 4716,
+   "covered": 4701,
+   "planted": 53,
+   "changed": 26,
+   "caught": 26,
+   "missed": 0
+  },
+  {
+   "repo": "strategic-workforce-plan",
+   "file": "strategic_workforce_plan.xlsx",
+   "checks": 750,
+   "formulas": 5359,
+   "covered": 4639,
+   "planted": 48,
+   "changed": 18,
+   "caught": 18,
+   "missed": 0
+  },
+  {
+   "repo": "vimeo-growth-case",
+   "file": "vimeo_upgrade_case.xlsx",
+   "checks": 209,
+   "formulas": 655,
+   "covered": 613,
+   "planted": 47,
+   "changed": 24,
+   "caught": 23,
+   "missed": 1
+  },
+  {
+   "repo": "workforce-cost-model",
+   "file": "workforce_cost_model.xlsx",
+   "checks": 1704,
+   "formulas": 60672,
+   "covered": 55685,
+   "planted": 48,
+   "changed": 21,
+   "caught": 17,
+   "missed": 4
+  }
+ ],
+ "misses": [
+  {
+   "repo": "ai-act-hr-readiness-kit",
+   "sheet": "Fria",
+   "cell": "E20",
+   "kind": "range_short",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=COUNTIF(E8:E19,\"Yes\")",
+   "after": "=COUNTIF(E8:E18,\"Yes\")"
+  },
+  {
+   "repo": "ai-act-hr-readiness-kit",
+   "sheet": "Timeline",
+   "cell": "E5",
+   "kind": "ref_shift",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=Obligations!D18",
+   "after": "=Obligations!D19"
+  },
+  {
+   "repo": "ai-act-hr-readiness-kit",
+   "sheet": "Literacy",
+   "cell": "B14",
+   "kind": "ref_shift",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=Register!B13",
+   "after": "=Register!B14"
+  },
+  {
+   "repo": "ai-act-hr-readiness-kit",
+   "sheet": "Summary",
+   "cell": "F10",
+   "kind": "ref_shift",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=Workers!I18",
+   "after": "=Workers!I19"
+  },
+  {
+   "repo": "ai-act-hr-readiness-kit",
+   "sheet": "Timeline",
+   "cell": "F5",
+   "kind": "operator_swap",
+   "covered": false,
+   "cells_changed": 2,
+   "before": "=D5-Settings!$C$4",
+   "after": "=D5+Settings!$C$4"
+  },
+  {
+   "repo": "ai-act-hr-readiness-kit",
+   "sheet": "Timeline",
+   "cell": "F12",
+   "kind": "operator_swap",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=D12-Settings!$C$4",
+   "after": "=D12+Settings!$C$4"
+  },
+  {
+   "repo": "ai-act-hr-readiness-kit",
+   "sheet": "Timeline",
+   "cell": "F13",
+   "kind": "operator_swap",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=D13-Settings!$C$4",
+   "after": "=D13+Settings!$C$4"
+  },
+  {
+   "repo": "ai-act-hr-readiness-kit",
+   "sheet": "Timeline",
+   "cell": "F14",
+   "kind": "operator_swap",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=D14-Settings!$C$4",
+   "after": "=D14+Settings!$C$4"
+  },
+  {
+   "repo": "ai-act-hr-readiness-kit",
+   "sheet": "Timeline",
+   "cell": "F8",
+   "kind": "operator_swap",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=D8-Settings!$C$4",
+   "after": "=D8+Settings!$C$4"
+  },
+  {
+   "repo": "controlli-cedolini",
+   "sheet": "Anno",
+   "cell": "F33",
+   "kind": "range_short",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=COUNTIF(C22:C30,\"anagrafica\")",
+   "after": "=COUNTIF(C22:C29,\"anagrafica\")"
+  },
+  {
+   "repo": "controlli-cedolini",
+   "sheet": "Leggimi",
+   "cell": "C50",
+   "kind": "ref_shift",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=Riconciliazione!B3",
+   "after": "=Riconciliazione!B4"
+  },
+  {
+   "repo": "controlli-cedolini",
+   "sheet": "Novembre 2026",
+   "cell": "J93",
+   "kind": "operator_swap",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=IF($A93=\"\",\"\",IF(OR(INDEX(CCNL!$Y$44:$Y$47,MATCH(Mese!$DU93,CCNL!$A$44:$A$47,0))<>DATE(2026,11,1),AND(Mese!$AZ93<>\"\",Mese!$AZ93<DATE(2026,11,1))),\"\",ROUND(INDEX(CCNL!$E$5:$E$40,MATCH(Mese!$DU93&\"|\"&C93&\"\",CCNL!$A$5:$A$40,0))*D93,2)))",
+   "after": "=IF($A93=\"\",\"\",IF(OR(INDEX(CCNL!$Y$44:$Y$47,MATCH(Mese!$DU93,CCNL!$A$44:$A$47,0))<>DATE(2026,11,1),AND(Mese!$AZ93<>\"\",Mese!$AZ93<DATE(2026,11,1))),\"\",ROUND(INDEX(CCNL!$E$5:$E$40,MATCH(Mese!$DU93&\"|\"&C93&\"\",CCNL!$A$5:$A$40,0))/D93,2)))"
+  },
+  {
+   "repo": "controlli-cedolini",
+   "sheet": "Ponte",
+   "cell": "F12",
+   "kind": "constant_nudge",
+   "covered": false,
+   "cells_changed": 2,
+   "before": "=D12*C12/13.5",
+   "after": "=D12*C12/14.85"
+  },
+  {
+   "repo": "controlli-cedolini",
+   "sheet": "Novembre 2026",
+   "cell": "J106",
+   "kind": "round_dropped",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=IF($A106=\"\",\"\",IF(OR(INDEX(CCNL!$Y$44:$Y$47,MATCH(Mese!$DU106,CCNL!$A$44:$A$47,0))<>DATE(2026,11,1),AND(Mese!$AZ106<>\"\",Mese!$AZ106<DATE(2026,11,1))),\"\",ROUND(INDEX(CCNL!$E$5:$E$40,MATCH(Mese!$DU106&\"|\"&C106&\"\",CCNL!$A$5:$A$40,0))*D106,2)))",
+   "after": "=IF($A106=\"\",\"\",IF(OR(INDEX(CCNL!$Y$44:$Y$47,MATCH(Mese!$DU106,CCNL!$A$44:$A$47,0))<>DATE(2026,11,1),AND(Mese!$AZ106<>\"\",Mese!$AZ106<DATE(2026,11,1))),\"\",(INDEX(CCNL!$E$5:$E$40,MATCH(Mese!$DU106&\"|\"&C106&\"\",CCNL!$A$5:$A$40,0))*D106)))"
+  },
+  {
+   "repo": "controlli-cedolini",
+   "sheet": "Ponte",
+   "cell": "H14",
+   "kind": "round_dropped",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=ROUND(E14-F14,2)",
+   "after": "=(E14-F14)"
+  },
+  {
+   "repo": "engagement-survey-analytics",
+   "sheet": "Cover",
+   "cell": "C12",
+   "kind": "ref_shift",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=Reconciliation!B3",
+   "after": "=Reconciliation!B4"
+  },
+  {
+   "repo": "engagement-survey-analytics",
+   "sheet": "Teams And Exits",
+   "cell": "F180",
+   "kind": "constant_nudge",
+   "covered": true,
+   "cells_changed": 1,
+   "before": "=COUNTIF($H$5:$H$211,\"<\"&H180)+COUNTIFS($H$5:$H$211,H180,$A$5:$A$211,\"<\"&A180)+1",
+   "after": "=COUNTIF($H$5:$H$211,\"<\"&H180)+COUNTIFS($H$5:$H$211,H180,$A$5:$A$211,\"<\"&A180)+1.1"
+  },
+  {
+   "repo": "engagement-survey-analytics",
+   "sheet": "Teams And Exits",
+   "cell": "F53",
+   "kind": "constant_nudge",
+   "covered": true,
+   "cells_changed": 1,
+   "before": "=COUNTIF($H$5:$H$211,\"<\"&H53)+COUNTIFS($H$5:$H$211,H53,$A$5:$A$211,\"<\"&A53)+1",
+   "after": "=COUNTIF($H$5:$H$211,\"<\"&H53)+COUNTIFS($H$5:$H$211,H53,$A$5:$A$211,\"<\"&A53)+1.1"
+  },
+  {
+   "repo": "engagement-survey-analytics",
+   "sheet": "Teams And Exits",
+   "cell": "H98",
+   "kind": "round_dropped",
+   "covered": true,
+   "cells_changed": 2,
+   "before": "=ROUND(C98,9)",
+   "after": "=(C98)"
+  },
+  {
+   "repo": "engagement-survey-analytics",
+   "sheet": "Teams And Exits",
+   "cell": "H110",
+   "kind": "round_dropped",
+   "covered": true,
+   "cells_changed": 3,
+   "before": "=ROUND(C110,9)",
+   "after": "=(C110)"
+  },
+  {
+   "repo": "engagement-survey-analytics",
+   "sheet": "Teams And Exits",
+   "cell": "H133",
+   "kind": "round_dropped",
+   "covered": true,
+   "cells_changed": 2,
+   "before": "=ROUND(C133,9)",
+   "after": "=(C133)"
+  },
+  {
+   "repo": "engagement-survey-analytics",
+   "sheet": "Teams And Exits",
+   "cell": "H18",
+   "kind": "round_dropped",
+   "covered": true,
+   "cells_changed": 2,
+   "before": "=ROUND(C18,9)",
+   "after": "=(C18)"
+  },
+  {
+   "repo": "equal-value-pay-ranges",
+   "sheet": "Employees",
+   "cell": "S295",
+   "kind": "ref_shift",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=(G295-N295)/(P295-N295)",
+   "after": "=(G295-N295)/(P296-N295)"
+  },
+  {
+   "repo": "hr-people-analytics",
+   "sheet": "Cover",
+   "cell": "C14",
+   "kind": "ref_shift",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=Reconciliation!B3",
+   "after": "=Reconciliation!B4"
+  },
+  {
+   "repo": "hr-people-analytics",
+   "sheet": "Warning Signs",
+   "cell": "H7",
+   "kind": "operator_swap",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=D7/G7",
+   "after": "=D7*G7"
+  },
+  {
+   "repo": "hr-people-analytics",
+   "sheet": "Categories",
+   "cell": "F40",
+   "kind": "operator_swap",
+   "covered": true,
+   "cells_changed": 1,
+   "before": "=IF(AND(D40>0,E40>0),(AVERAGEIFS(Data!$I$2:$I$4001,Data!$O$2:$O$4001,1,Data!$E$2:$E$4001,A40,Data!$G$2:$G$4001,B40,Data!$H$2:$H$4001,\"M\")-AVERAGEIFS(Data!$I$2:$I$4001,Data!$O$2:$O$4001,1,Data!$E$2:$E$4001,A40,Data!$G$2:$G$4001,B40,Data!$H$2:$H$4001,\"F\"))/AVERAGEIFS(Data!$I$2:$I$4001,Data!$O$2:$O$4001,1,Data!$E$2:$E$4001,A40,Data!$G$2:$G$4001,B40,Data!$H$2:$H$4001,\"M\"),\"\")",
+   "after": "=IF(AND(D40>0,E40>0),(AVERAGEIFS(Data!$I$2:$I$4001,Data!$O$2:$O$4001,1,Data!$E$2:$E$4001,A40,Data!$G$2:$G$4001,B40,Data!$H$2:$H$4001,\"M\")+AVERAGEIFS(Data!$I$2:$I$4001,Data!$O$2:$O$4001,1,Data!$E$2:$E$4001,A40,Data!$G$2:$G$4001,B40,Data!$H$2:$H$4001,\"F\"))/AVERAGEIFS(Data!$I$2:$I$4001,Data!$O$2:$O$4001,1,Data!$E$2:$E$4001,A40,Data!$G$2:$G$4001,B40,Data!$H$2:$H$4001,\"M\"),\"\")"
+  },
+  {
+   "repo": "hr-people-analytics",
+   "sheet": "Warning Signs",
+   "cell": "D9",
+   "kind": "operator_swap",
+   "covered": false,
+   "cells_changed": 2,
+   "before": "=C9/B9",
+   "after": "=C9*B9"
+  },
+  {
+   "repo": "hr-people-analytics",
+   "sheet": "Categories",
+   "cell": "D16",
+   "kind": "constant_nudge",
+   "covered": true,
+   "cells_changed": 2,
+   "before": "=COUNTIFS(Data!$O$2:$O$4001,1,Data!$E$2:$E$4001,A16,Data!$G$2:$G$4001,B16,Data!$H$2:$H$4001,\"F\")",
+   "after": "=COUNTIFS(Data!$O$2:$O$4001,1.1,Data!$E$2:$E$4001,A16,Data!$G$2:$G$4001,B16,Data!$H$2:$H$4001,\"F\")"
+  },
+  {
+   "repo": "job-architecture-and-levelling",
+   "sheet": "Guide",
+   "cell": "B8",
+   "kind": "ref_shift",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=Subfactors!C8",
+   "after": "=Subfactors!C9"
+  },
+  {
+   "repo": "job-architecture-and-levelling",
+   "sheet": "Summary",
+   "cell": "C30",
+   "kind": "operator_swap",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=(A30-1)*Settings!$C$20",
+   "after": "=(A30-1)/Settings!$C$20"
+  },
+  {
+   "repo": "job-architecture-and-levelling",
+   "sheet": "Summary",
+   "cell": "C30",
+   "kind": "constant_nudge",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=(A30-1)*Settings!$C$20",
+   "after": "=(A30-1.1)*Settings!$C$20"
+  },
+  {
+   "repo": "job-architecture-and-levelling",
+   "sheet": "Summary",
+   "cell": "C29",
+   "kind": "constant_nudge",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=(A29-1)*Settings!$C$20",
+   "after": "=(A29-1.1)*Settings!$C$20"
+  },
+  {
+   "repo": "pay-transparency-readiness-kit",
+   "sheet": "Cover",
+   "cell": "C31",
+   "kind": "ref_shift",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=Reconciliation!C3",
+   "after": "=Reconciliation!C4"
+  },
+  {
+   "repo": "pay-transparency-readiness-kit",
+   "sheet": "Register",
+   "cell": "F8",
+   "kind": "ref_shift",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=Categories!R17",
+   "after": "=Categories!R18"
+  },
+  {
+   "repo": "pay-transparency-readiness-kit",
+   "sheet": "Obligations",
+   "cell": "G6",
+   "kind": "ref_shift",
+   "covered": false,
+   "cells_changed": 4,
+   "before": "=IFERROR(EDATE(F6,Settings!$C$10),\"n/a\")",
+   "after": "=IFERROR(EDATE(F6,Settings!$C$11),\"n/a\")"
+  },
+  {
+   "repo": "pay-transparency-readiness-kit",
+   "sheet": "Payroll",
+   "cell": "AF2588",
+   "kind": "operator_swap",
+   "covered": true,
+   "cells_changed": 1,
+   "before": "=MIN(4,INT((AE2588-1)*4/COUNTIF($C$2:$C$3444,C2588))+1)",
+   "after": "=MIN(4,INT((AE2588-1)*4*COUNTIF($C$2:$C$3444,C2588))+1)"
+  },
+  {
+   "repo": "vimeo-growth-case",
+   "sheet": "Summary",
+   "cell": "B9",
+   "kind": "ref_shift",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=Inputs!$C$6",
+   "after": "=Inputs!$C$7"
+  },
+  {
+   "repo": "workforce-cost-model",
+   "sheet": "Cover",
+   "cell": "C39",
+   "kind": "ref_shift",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=Reconciliation!B3",
+   "after": "=Reconciliation!B4"
+  },
+  {
+   "repo": "workforce-cost-model",
+   "sheet": "Scenarios",
+   "cell": "J21",
+   "kind": "constant_nudge",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=I21/D21-1",
+   "after": "=I21/D21-1.1"
+  },
+  {
+   "repo": "workforce-cost-model",
+   "sheet": "Dashboard",
+   "cell": "B44",
+   "kind": "constant_nudge",
+   "covered": false,
+   "cells_changed": 1,
+   "before": "=EOMONTH(Settings!$C$6,16)",
+   "after": "=EOMONTH(Settings!$C$6,17.6)"
+  },
+  {
+   "repo": "workforce-cost-model",
+   "sheet": "Backtest",
+   "cell": "I9",
+   "kind": "constant_nudge",
+   "covered": false,
+   "cells_changed": 2,
+   "before": "=F9/D9-1",
+   "after": "=F9/D9-1.1"
+  }
+ ]
+}

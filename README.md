@@ -4,7 +4,9 @@
 </picture>
 
 <p align="center">
+  <a href="https://d0m3n1c0x.github.io/excel-twin/tool/"><b>Try it in the browser</b></a> ·
   <a href="#use"><b>Use it</b></a> ·
+  <a href="#what-a-check-catches">What it catches</a> ·
   <a href="#the-idea">How it works</a> ·
   <a href="#used-in">Where it runs</a> ·
   <a href="CHANGELOG.md">Changelog</a>
@@ -48,6 +50,8 @@ anywhere holds a formula error (`#REF!`, `#DIV/0!`, …).
 | `evaluate` | Reads values a spreadsheet saved, or calculates every formula in pure Python with [`formulas`](https://pypi.org/project/formulas/), with Excel's `ROUND` |
 | `recalc` | Recalculates a copy with LibreOffice through a one-line Basic macro in a throwaway profile, for CI |
 | `determinism` | Byte-stable `.xlsx`: fixed zip timestamps and document dates, and a content comparison that ignores compression |
+| `coverage` | Which formulas the Reconciliation sheet reaches, following references back from every checked cell, and which it never compares |
+| `mutate` | Plants one known error in a copy (seven kinds, from a range one row short to a value pasted over its formula), to measure what the check can see |
 
 ## One bug it corrects
 
@@ -56,10 +60,27 @@ anywhere holds a formula error (`#REF!`, `#DIV/0!`, …).
 excel-twin replaces `ROUND` with the Excel behaviour, so a Python check agrees with the spreadsheet a client
 will open. Found in a payroll model where it moved three totals by one cent.
 
+## What a check catches
+
+A reconciliation that passes says the two engines agree, not that every formula was checked. To measure the
+difference, [540 known errors](study/REPORT.md) of seven kinds were planted one at a time in the eleven workbooks
+below, each copy recalculated by LibreOffice:
+
+| | Errors that changed a value | Caught |
+|---|---:|---:|
+| In a formula a check reaches | 208 | **199 (96%)** |
+| In a formula no check reaches | 35 | **3 (9%)**, only through a formula error |
+| All | 243 | 202 (83%) |
+
+The other 297 changed nothing on today's data, among them all 88 values pasted over their formula: right today,
+wrong at the next refresh, invisible to any check. 32 of the 41 errors that got through sat in formulas no row
+reaches, 18 of them on a cover, summary, timeline or dashboard. `excel-twin coverage` lists those formulas for any
+workbook, and the [browser demo](https://d0m3n1c0x.github.io/excel-twin/tool/) shows them cell by cell.
+
 ## Use
 
 ```bash
-pip install "excel-twin[formulas] @ git+https://github.com/D0M3N1C0X/excel-twin@v0.1.2"
+pip install "excel-twin[formulas] @ git+https://github.com/D0M3N1C0X/excel-twin@v0.2.0"
 ```
 
 ```python
@@ -76,6 +97,7 @@ assert report.ok
 excel-twin recalc deliverables/model.xlsx build/        # LibreOffice
 excel-twin check build/model.xlsx                        # saved values
 excel-twin check deliverables/model.xlsx --formulas      # pure Python
+excel-twin coverage deliverables/model.xlsx              # which formulas no reconciliation row reaches
 excel-twin same-as-git deliverables/model.xlsx           # rebuilt file has the committed content
 ```
 
@@ -100,7 +122,12 @@ pip install -e ".[test,lint]"
 pytest --cov       # coverage is also reported in each CI run
 ruff check .       # style and likely bugs
 mypy               # strict types; the package ships a py.typed marker
+node tests/js/check_engine.mjs   # the browser demo's engine against the Python package
 ```
+
+The demo in `web/` runs the same check and coverage in the page (`web/engine.js`, `web/book.js`, no library, nothing
+uploaded); CI replays vectors written by `tests/js_vectors.py` so the two cannot drift. `study/` holds the
+planted-error study: `python study/run.py` (LibreOffice, about an hour) and `python study/report.py`.
 
 ## Limits
 
