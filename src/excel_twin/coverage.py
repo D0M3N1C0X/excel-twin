@@ -7,9 +7,13 @@ reaches are never compared with Python: an error in them passes the check unless
 
 References are read from the formula text: cells, ranges, whole columns and other sheets. A range counts every
 formula inside it as a precedent, even when INDEX or a condition reads only part of it, so the figure is an upper
-bound. INDIRECT, OFFSET and defined names are not followed: their targets are not in the text.
+bound. Defined names (``Rate``, ``Model!Revenue``) are followed when the workbook's names are passed in
+(``names_from_file``); a name defined through another name is not. INDIRECT and OFFSET are not followed: their
+targets are not in the text.
 """
+import html
 import re
+import zipfile
 from bisect import bisect_left, bisect_right
 from collections import deque
 from collections.abc import Iterable, Mapping
@@ -32,6 +36,10 @@ REFERENCE = re.compile(
     rf"(?P<a>{_CELL}|{_COL}(?=:))(?::(?P<b>{_CELL}|{_COL}))?"
     r"(?![A-Za-z0-9_(!])"
 )
+# A defined name: a bare identifier that is not a function call, a sheet prefix or part of a reference. The same
+# expression is in web/engine.js.
+NAME = re.compile(r"(?<![A-Za-z0-9_.$'!\\])([A-Za-z_\\][A-Za-z0-9_.]*)(?![A-Za-z0-9_.(!\[])")
+_DEFINED = re.compile(r"<definedName\b([^>]*)>([^<]*)</definedName>")
 # LibreOffice saves a TRUE or FALSE typed into a cell as the formula =TRUE() or =FALSE(): a constant, not a formula.
 BOOLEAN = re.compile(r"=(TRUE|FALSE)\(\)", re.I)
 _PARTS = re.compile(r"\$?([A-Z]{1,3})\$?(\d*)")
@@ -70,10 +78,19 @@ class Area:
     row2: int
 
 
-def references(formula: str, sheet: str) -> list[Area]:
-    """Every cell or range a formula names, on ``sheet`` unless it names another."""
+# Defined names: "NAME" for a name of the whole workbook, "SHEET!NAME" for one local to a sheet, both in upper case.
+Names = Mapping[str, list["Area"]]
+
+
+def references(formula: str, sheet: str, names: Names | None = None) -> list[Area]:
+    """Every cell or range a formula names, on ``sheet`` unless it names another; with ``names``, also the areas of
+    every defined name it uses (a name local to ``sheet`` first)."""
     text = _STRING.sub('""', formula)
-    out = []
+    out: list[Area] = []
+    if names:
+        for m in NAME.finditer(text):
+            n = m.group(1).upper()
+            out.extend(names.get(f"{sheet.upper()}!{n}") or names.get(n) or ())
     for m in REFERENCE.finditer(text):
         name = m.group("sheet")
         if name is None:
@@ -88,6 +105,29 @@ def references(formula: str, sheet: str) -> list[Area]:
         c1, r1 = _corner(a, 1)
         c2, r2 = _corner(b, MAX_ROW)
         out.append(Area(target.upper(), min(c1, c2), min(r1, r2), max(c1, c2), max(r1, r2)))
+    return out
+
+
+def names_from_file(path: Path) -> dict[str, list[Area]]:
+    """The workbook's defined names that point at cells, read from xl/workbook.xml. Names Excel keeps for itself
+    (print areas, filters) and names that are not references (a constant, a formula) are left out."""
+    with zipfile.ZipFile(path) as z:
+        xml = z.read("xl/workbook.xml").decode("utf-8")
+    sheets = [html.unescape(m.group(1)) for m in re.finditer(r'<sheet\b[^>]*?\bname="([^"]*)"', xml)]
+    out: dict[str, list[Area]] = {}
+    for m in _DEFINED.finditer(xml):
+        attrs = m.group(1)
+        name = re.search(r'\bname="([^"]*)"', attrs)
+        if name is None or name.group(1).startswith("_xlnm."):
+            continue
+        areas = [a for a in references(html.unescape(m.group(2)), "") if a.sheet]
+        if not areas:
+            continue
+        local = re.search(r'\blocalSheetId="(\d+)"', attrs)
+        key = html.unescape(name.group(1)).upper()
+        if local is not None and int(local.group(1)) < len(sheets):
+            key = f"{sheets[int(local.group(1))].upper()}!{key}"
+        out[key] = areas
     return out
 
 
@@ -148,7 +188,7 @@ class Coverage:
             print(f"  {sheet}: {c} of {n}")
 
 
-def coverage(formulas: Formulas, layout: Layout = DEFAULT) -> Coverage:
+def coverage(formulas: Formulas, layout: Layout = DEFAULT, names: Names | None = None) -> Coverage:
     """The formula cells that some reconciliation row depends on, directly or through other formulas.
 
     The rows are those from ``first_row`` down whose workbook column holds a formula."""
@@ -162,7 +202,7 @@ def coverage(formulas: Formulas, layout: Layout = DEFAULT) -> Coverage:
     queue: deque[tuple[str, str]] = deque()
 
     def visit(formula: str, sheet: str) -> None:
-        for area in references(formula, sheet):
+        for area in references(formula, sheet, names):
             for key in index.inside(area):
                 if key not in seen:
                     seen.add(key)

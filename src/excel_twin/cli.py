@@ -77,7 +77,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.command == "coverage":
         from . import coverage
         layout = reconcile.Layout(sheet=a.sheet, workbook_col=a.workbook_col, first_row=a.first_row)
-        cov = coverage.coverage(coverage.formulas_from_file(a.workbook), layout)
+        cov = coverage.coverage(coverage.formulas_from_file(a.workbook), layout,
+                                coverage.names_from_file(a.workbook))
         cov.print()
         if a.min is not None and cov.share < a.min:
             print(f"::error::{cov.share:.1%} of formulas reached, below the minimum of {a.min:.1%}")

@@ -141,7 +141,7 @@ rec.write(wb); wb.save("model.xlsx")</code></pre>
         <h2 data-i18n="covTitle">Which formulas the checks reach</h2>
         <p class="s-sub" id="cov-sub"></p>
         <div class="bars" id="bars"></div>
-        <p class="note" data-i18n="covNote">A formula is reached when at least one checked figure depends on it, directly or through other formulas. A range counts every formula inside it, so the share is an upper bound. INDIRECT, OFFSET and named ranges are not followed.</p>
+        <p class="note" data-i18n="covNote">A formula is reached when at least one checked figure depends on it, directly or through other formulas. A range counts every formula inside it, so the share is an upper bound. Named ranges are followed; INDIRECT and OFFSET are not.</p>
       </div>
 
       <div class="s-card" id="rows-card">

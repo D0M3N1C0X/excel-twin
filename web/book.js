@@ -2,10 +2,11 @@
 // (strumenti-design 1.1.1), whose zip reader is copied below unchanged, it runs in the page with no library and
 // sends nothing anywhere; unlike it, it keeps the formulas, which the coverage needs, and expands shared formulas.
 //
-//   readBook(arrayBuffer) -> { sheetNames, hidden, values: Map(key -> value), formulas: Map(key -> "=...") }
+//   readBook(arrayBuffer) -> { sheetNames, hidden, values: Map(key -> value), formulas: Map(key -> "=..."),
+//                              names: Map("NAME" | "SHEET!NAME" -> [area, ...]) }
 //   parseSheet(xml, sheet, strings, values, formulas)   one sheet's XML, exported for the tests
 
-import { columnNumber, key, shiftFormula } from "./engine.js";
+import { columnNumber, key, references, shiftFormula } from "./engine.js";
 
 const td = new TextDecoder();
 
@@ -176,5 +177,23 @@ export async function readBook(buffer) {
     if (/hidden/.test(attr(m[0], "state") ?? "")) hidden.push(name);
     parseSheet(xml, name, strings, values, formulas);
   }
-  return { sheetNames, hidden, values, formulas };
+  return { sheetNames, hidden, values, formulas, names: definedNames(book) };
+}
+
+// The defined names that point at cells, as coverage.names_from_file reads them: Excel's own (_xlnm.) and names
+// that are not references are left out; a name local to a sheet is keyed "SHEET!NAME".
+export function definedNames(book) {
+  const sheets = [...book.matchAll(/<sheet\b[^>]*>/g)].map((m) => attr(m[0], "name"));
+  const out = new Map();
+  for (const m of book.matchAll(/<definedName\b([^>]*)>([^<]*)<\/definedName>/g)) {
+    const name = attr(`<x${m[1]}>`, "name");
+    if (!name || name.startsWith("_xlnm.")) continue;
+    const areas = references(unescapeXml(m[2]), "").filter((a) => a.sheet);
+    if (!areas.length) continue;
+    const local = attr(`<x${m[1]}>`, "localSheetId");
+    const key = local != null && Number(local) < sheets.length
+      ? `${sheets[Number(local)].toUpperCase()}!${name.toUpperCase()}` : name.toUpperCase();
+    out.set(key, areas);
+  }
+  return out;
 }

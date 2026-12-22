@@ -8,7 +8,7 @@ the Python model behind it, and says plainly what it did not check. Contribution
 - **A workbook it gets wrong.** A file where `check` or `coverage` reports something false is the most useful thing
   you can send. Open an issue with the smallest workbook that shows it (no real data: build a toy copy).
 - **A reference it does not follow.** `coverage` reads cell and range references with one regular expression, shared
-  with the browser demo. Named ranges, `INDIRECT` and `OFFSET` are not followed yet.
+  with the browser demo. `INDIRECT` and `OFFSET` are not followed yet, nor a name defined through another name.
 - **Another spreadsheet engine.** Recalculation uses LibreOffice or the pure-Python `formulas` package. A third engine
   belongs in `evaluate.py` or `recalc.py` behind the same `Values` mapping.
 

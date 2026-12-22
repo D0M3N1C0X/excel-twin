@@ -48,7 +48,7 @@ anywhere holds a formula error (`#REF!`, `#DIV/0!`, …).
 | `evaluate` | Reads values a spreadsheet saved, or calculates every formula in pure Python with [`formulas`](https://pypi.org/project/formulas/), with Excel's `ROUND` |
 | `recalc` | Recalculates a copy with LibreOffice through a one-line Basic macro in a throwaway profile, for CI |
 | `determinism` | Byte-stable `.xlsx`: fixed zip timestamps and document dates, and a content comparison that ignores compression |
-| `coverage` | Which formulas the Reconciliation sheet reaches, following references back from every checked cell, and which it never compares |
+| `coverage` | Which formulas the Reconciliation sheet reaches, following references and defined names back from every checked cell, and which it never compares |
 | `write` | `Reconciliation`: builds the sheet from (cell, Python value) pairs, with formulas, match column and summary |
 | `example` | The payroll behind `excel-twin example`, built right or with one formula typed wrong |
 | `diff` | What changed between two versions of a workbook, cell by cell; fails when a formula was pasted over, overwritten or deleted |

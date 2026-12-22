@@ -38,7 +38,7 @@ const dict = {
     kChecks: "Checks", kBad: "Do not match", kErr: "Formula errors", kReach: "Formulas reached",
     covTitle: "Which formulas the checks reach",
     covSub: "{c} of {n} formulas outside the Reconciliation sheet feed at least one checked figure.",
-    covNote: "A formula is reached when at least one checked figure depends on it, directly or through other formulas. A range counts every formula inside it, so the share is an upper bound. INDIRECT, OFFSET and named ranges are not followed.",
+    covNote: "A formula is reached when at least one checked figure depends on it, directly or through other formulas. A range counts every formula inside it, so the share is an upper bound. Named ranges are followed; INDIRECT and OFFSET are not.",
     sheetOf: "{c} of {n}", sheetNone: "none of {n}",
     rowsTitle: "The reconciliation, row by row", fBad: "Not matching", fAll: "All rows", more: "Show more",
     hRow: "Row", hArea: "Area", hItem: "Item", hPython: "Python", hWorkbook: "Workbook", hMatch: "Match",
@@ -108,7 +108,7 @@ const dict = {
     kChecks: "Controlli", kBad: "Non tornano", kErr: "Errori di formula", kReach: "Formule raggiunte",
     covTitle: "Quali formule raggiungono i controlli",
     covSub: "{c} formule su {n} fuori dal foglio di riconciliazione alimentano almeno una cifra controllata.",
-    covNote: "Una formula è raggiunta quando almeno una cifra controllata dipende da lei, direttamente o attraverso altre formule. Un intervallo conta tutte le formule che contiene, quindi la quota è un limite superiore. INDIRETTO, SCARTO e i nomi non vengono seguiti.",
+    covNote: "Una formula è raggiunta quando almeno una cifra controllata dipende da lei, direttamente o attraverso altre formule. Un intervallo conta tutte le formule che contiene, quindi la quota è un limite superiore. I nomi definiti vengono seguiti; INDIRETTO e SCARTO no.",
     sheetOf: "{c} su {n}", sheetNone: "nessuna su {n}",
     rowsTitle: "La riconciliazione, riga per riga", fBad: "Che non tornano", fAll: "Tutte le righe", more: "Mostra altre",
     hRow: "Riga", hArea: "Area", hItem: "Voce", hPython: "Python", hWorkbook: "Workbook", hMatch: "Uguale",
@@ -209,7 +209,7 @@ function run() {
   }
   const rec = layout.sheet.toUpperCase();
   const r = check(book.data.values, layout);
-  const c = coverage(book.data.formulas, layout);
+  const c = coverage(book.data.formulas, layout, book.data.names);
   const uncovered = [...book.data.formulas.keys()].filter((k) => !k.startsWith(`${rec}\t`) && !c.covered.has(k));
   result = { layout, r, c, uncovered };
   showRows = PAGE; showUn = PAGE;

@@ -167,3 +167,44 @@ def test_coverage_minimum_fails_below(make, tmp_path, capsys):
 def test_a_passing_report_in_markdown(make):
     path, _ = make()
     assert et.check(et.values_from_formulas(path)).markdown("book.xlsx").startswith("### ✅ book.xlsx: all 3 checks")
+
+
+def _named_book(path):
+    from openpyxl import Workbook
+    from openpyxl.workbook.defined_name import DefinedName
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Model"
+    ws["B2"] = "=10*3"
+    ws["B4"] = "=4+4"
+    ws["B3"] = "=Base*2+Local"
+    wb.defined_names["Base"] = DefinedName("Base", attr_text="Model!$B$2")
+    wb.defined_names["Print"] = DefinedName("Print", attr_text="0.25")           # a constant: not a reference
+    ws.defined_names["Local"] = DefinedName("Local", attr_text="Model!$B$4")    # local to Model
+    et.Reconciliation().add("Model!B3", 68).write(wb)
+    wb.save(path)
+    return path
+
+
+def test_defined_names_are_followed(tmp_path):
+    book = _named_book(tmp_path / "named.xlsx")
+    names = cov.names_from_file(book)
+    assert set(names) == {"BASE", "MODEL!LOCAL"}
+    formulas = cov.formulas_from_file(book)
+    assert cov.coverage(formulas).share == pytest.approx(1 / 3)
+    assert cov.coverage(formulas, names=names).share == 1
+    assert cli.main(["coverage", str(book), "--min", "1"]) == 0
+
+
+def test_the_names_fixture_the_browser_reads_is_what_python_builds(tmp_path):
+    from pathlib import Path
+    fixture = Path(__file__).parent / "fixtures" / "named.xlsx"
+    built = _named_book(tmp_path / "named.xlsx")
+    assert cov.formulas_from_file(fixture) == cov.formulas_from_file(built)
+    assert cov.names_from_file(fixture) == cov.names_from_file(built)
+
+
+def test_a_name_is_not_a_function_a_sheet_or_a_string():
+    names = {"RATE": [cov.Area("S", 2, 1, 2, 1)]}
+    assert cov.references('=RATE(1,2,3)+Rate!A1+"Rate"', "S", names) == [cov.Area("RATE", 1, 1, 1, 1)]
+    assert len(cov.references("=rate*2", "S", names)) == 1

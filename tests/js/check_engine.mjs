@@ -31,6 +31,14 @@ same(c.formulas, e.formulas, "formulas");
 same([...c.covered].sort(), e.covered, "covered");
 same(c.bySheet, e.by_sheet, "by sheet");
 
+// defined names, in the workbook tests/test_coverage_mutate.py builds (tests/fixtures/named.xlsx)
+const named = await readBook(readFileSync(new URL("../fixtures/named.xlsx", import.meta.url)));
+same([...named.names.keys()].sort(), ["BASE", "MODEL!LOCAL"], "defined names");
+same(coverage(named.formulas).covered.size, 1, "without names");
+same(coverage(named.formulas, undefined, named.names).share, 1, "with names");
+same(references('=RATE(1,2,3)+Rate!A1+"Rate"', "S", new Map([["RATE", [{ sheet: "S", col1: 2, row1: 1, col2: 2, row2: 1 }]]])).length, 1,
+  "a name is not a function, a sheet or a string");
+
 // shared formulas, as Excel writes a block filled down and across
 same(shiftFormula("=B2*$C$1+Data!D2:D4&\"A1\"", 3, 1), "=C5*$C$1+Data!E5:E7&\"A1\"", "shared formula");
 same(shiftFormula("=SUM($A2:A$9)+INDEX($L:$L,2)", 2, 2), "=SUM($A4:C$9)+INDEX($L:$L,2)", "mixed references");

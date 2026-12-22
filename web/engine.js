@@ -108,6 +108,8 @@ export function detectLayout(values, sheetNames) {
 // The same expression as coverage.REFERENCE in Python.
 const REFERENCE = /(?<![A-Za-z0-9_.$'])(?:('(?:[^']|'')+'|[A-Za-z_][A-Za-z0-9_.]*)!)?(\$?[A-Z]{1,3}\$?\d+|\$?[A-Z]{1,3}(?=:))(?::(\$?[A-Z]{1,3}\$?\d+|\$?[A-Z]{1,3}))?(?![A-Za-z0-9_(!])/g;
 const STRING = /"(?:[^"]|"")*"/g;
+// A defined name: the same expression as coverage.NAME in Python.
+const NAME = /(?<![A-Za-z0-9_.$'!\\])([A-Za-z_\\][A-Za-z0-9_.]*)(?![A-Za-z0-9_.(!\[])/g;
 export const MAX_ROW = 1048576;
 
 export function columnNumber(letters) { let n = 0; for (const ch of letters) n = n * 26 + ch.charCodeAt(0) - 64; return n; }
@@ -117,9 +119,17 @@ function corner(ref, whole) {
   return [columnNumber(m[1]), m[2] ? Number(m[2]) : whole];
 }
 
-export function references(formula, sheet) {
+// names: Map "NAME" or "SHEET!NAME" (upper case) -> [area, ...], as readBook gives it; optional.
+export function references(formula, sheet, names = null) {
   const text = formula.replace(STRING, '""');
   const out = [];
+  if (names && names.size) {
+    for (const m of text.matchAll(NAME)) {
+      const n = m[1].toUpperCase();
+      const areas = names.get(`${sheet.toUpperCase()}!${n}`) ?? names.get(n);
+      if (areas) out.push(...areas);
+    }
+  }
   for (const m of text.matchAll(REFERENCE)) {
     const [whole, name, a, b0] = m;
     const b = b0 ?? a;
@@ -135,7 +145,7 @@ function lowerBound(a, x) { let lo = 0, hi = a.length; while (lo < hi) { const m
 function upperBound(a, x) { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] <= x) lo = m + 1; else hi = m; } return lo; }
 
 // formulas: Map key -> "=..." ; returns { formulas, covered: Set of keys, bySheet: [[sheet, covered, total], ...] }
-export function coverage(formulas, layout = DEFAULT_LAYOUT) {
+export function coverage(formulas, layout = DEFAULT_LAYOUT, names = null) {
   const rec = layout.sheet.toUpperCase(), col = layout.workbookCol;
   const rows = [], model = [];
   for (const k of formulas.keys()) {
@@ -157,7 +167,7 @@ export function coverage(formulas, layout = DEFAULT_LAYOUT) {
   for (const v of cols.values()) v.sort((a, b) => a - b);
   const seen = new Set(), queue = [];
   const visit = (formula, sheet) => {
-    for (const area of references(formula, sheet)) {
+    for (const area of references(formula, sheet, names)) {
       for (const c of bySheetCols.get(area.sheet) ?? []) {
         if (c < area.col1 || c > area.col2) continue;
         const rs = cols.get(`${area.sheet}\t${c}`), letters = columnLetters(c);
