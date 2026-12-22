@@ -26,4 +26,4 @@ from .write import Reconciliation
 __all__ = ["ERRORS", "Coverage", "Diff", "Layout", "Reconciliation", "Report", "Values", "check", "count_checks",
            "coverage", "diff", "differences", "excel_round", "formulas_from_file", "labelled_rows", "mutate",
            "normalise", "same_content", "values_from_formulas", "values_from_saved"]
-__version__ = "0.3.0"
+__version__ = "0.4.0"

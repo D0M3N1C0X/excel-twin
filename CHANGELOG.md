@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 — unreleased
+## 0.4.0 — 2026-12-22
 
 - `excel-twin diff OLD NEW` and `excel-twin diff BOOK ... --git [REF]`: what changed between two versions of a
   workbook, cell by cell (`excel_twin.diff`). It fails when a formula was lost: a value pasted over it (named as such
