@@ -6,6 +6,8 @@
   workbook, cell by cell (`excel_twin.diff`). It fails when a formula was lost: a value pasted over it (named as such
   when the constant equals the result the formula last showed), a typed value or a deletion. Edited formulas and
   changed inputs are reported, not failed. `--summary` writes Markdown, `--all` lists every change.
+- `Reconciliation.add_frame(frame, "Summary!B3")`: one row per cell of a pandas DataFrame written by `to_excel`
+  at that corner (NaN skipped, NumPy scalars converted); `add` also accepts NumPy scalars. pandas stays optional.
 - `coverage` follows defined names (`=Base*2`, names local to a sheet too), in Python and in the browser
   (`names_from_file`, `coverage(..., names=...)`); `excel-twin coverage` reads them from the file.
 - A pre-commit hook, `excel-twin-diff`, refuses a commit in which a workbook lost a formula.

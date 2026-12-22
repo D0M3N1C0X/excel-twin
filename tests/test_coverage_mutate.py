@@ -208,3 +208,30 @@ def test_a_name_is_not_a_function_a_sheet_or_a_string():
     names = {"RATE": [cov.Area("S", 2, 1, 2, 1)]}
     assert cov.references('=RATE(1,2,3)+Rate!A1+"Rate"', "S", names) == [cov.Area("RATE", 1, 1, 1, 1)]
     assert len(cov.references("=rate*2", "S", names)) == 1
+
+
+def test_a_dataframe_is_reconciled_where_to_excel_wrote_it(tmp_path):
+    pd = pytest.importorskip("pandas")
+    frame = pd.DataFrame({"Headcount": [12, 30], "Cost": [1.5e5, float("nan")]}, index=["Sales", "Ops"])
+    path = tmp_path / "frame.xlsx"
+    with pd.ExcelWriter(path, engine="openpyxl") as writer:
+        frame.to_excel(writer, sheet_name="Summary", startrow=2, startcol=1)
+        rec = et.Reconciliation().add_frame(frame, "Summary!B3")
+        rec.write(writer.book)
+    assert [(r.ref, r.value, r.item) for r in rec.rows] == [
+        ("Summary!C4", 12, "Sales · Headcount"), ("Summary!D4", 150000.0, "Sales · Cost"),
+        ("Summary!C5", 30, "Ops · Headcount")]                        # NaN leaves the cell empty: skipped
+    assert type(rec.rows[0].value) is int                              # NumPy scalars become Python values
+    report = et.check(et.values_from_formulas(path))
+    assert report.ok and report.checks == 3
+
+
+def test_add_frame_refusals():
+    pd = pytest.importorskip("pandas")
+    with pytest.raises(ValueError):
+        et.Reconciliation().add_frame(pd.DataFrame({"a": [1]}), "B3")
+    with pytest.raises(TypeError):
+        et.Reconciliation().add_frame([1, 2], "S!A1")
+    wide = pd.DataFrame([[1]], columns=pd.MultiIndex.from_tuples([("a", "b")]))
+    with pytest.raises(ValueError):
+        et.Reconciliation().add_frame(wide, "S!A1")

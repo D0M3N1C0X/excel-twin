@@ -112,6 +112,9 @@ rec.write(wb)                                                   # writes the she
 wb.save("model.xlsx")
 ```
 
+A pandas table is one line: `rec.add_frame(frame, "Summary!B3")` checks every cell of a DataFrame that
+`frame.to_excel(writer, sheet_name="Summary", startrow=2, startcol=1)` wrote there, labelled "row · column".
+
 Then check it, in Python or from the shell:
 
 ```python
