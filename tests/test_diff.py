@@ -79,3 +79,13 @@ def test_cli_compares_with_the_last_commit(tmp_path):
     fresh = tmp_path / "fresh.xlsx"
     shutil.copy(BOOK, fresh)
     assert cli.main(["diff", "--git", "HEAD", str(fresh)]) == 0      # not committed yet: skipped, not failed
+
+
+def test_the_two_version_fixture_the_browser_reads():
+    """tests/js/check_engine.mjs expects the same changes from web/engine.js on the same two files."""
+    d = et.diff.diff(BOOK, BOOK.with_name("example_v2.xlsx"))
+    assert [(c.kind, c.sheet, c.cell, c.before, c.after) for c in d.changes] == [
+        ("inputs", "Model", "B1", "22.83", "4"),
+        ("pasted", "Model", "B3", "=ROUND(B1*B2,2)", "34.25"),
+        ("changed", "Model", "B4", '=IF(B3>30,"high","low")', '=IF(B3>40,"high","low")'),
+        ("overwritten", "Model", "B5", "=B3/B2", "1")]

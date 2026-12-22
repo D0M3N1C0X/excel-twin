@@ -200,3 +200,55 @@ export function shiftFormula(formula, dRow, dCol) {
     return (name != null ? `${name}!` : "") + move(a) + (b != null ? `:${move(b)}` : "");
   }))).join("");
 }
+
+// ---- two versions of a workbook (excel_twin.diff) -----------------------------------------------------------
+export const DIFF_KINDS = ["pasted", "overwritten", "cleared", "changed", "added", "inputs"];
+export const LOST = ["pasted", "overwritten", "cleared"];
+
+// A book from readBook -> Map key -> { formula, value, shown }, as diff.read gives it.
+export function cellsOf(book) {
+  const out = new Map();
+  for (const [k, f] of book.formulas) out.set(k, { formula: f, value: null, shown: book.values.get(k) ?? null });
+  for (const [k, v] of book.values) if (!book.formulas.has(k)) out.set(k, { formula: null, value: v, shown: null });
+  return out;
+}
+
+function sameValue(a, b) {
+  if (typeof a === "boolean" || typeof b === "boolean") return a === b;
+  if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) <= Math.max(1e-12 * Math.max(Math.abs(a), Math.abs(b)), 1e-12);
+  return a === b;
+}
+
+function diffKind(a, b) {
+  if (a && a.formula != null) {
+    if (!b) return "cleared";
+    if (b.formula == null) return a.shown != null && sameValue(a.shown, b.value) ? "pasted" : "overwritten";
+    return a.formula !== b.formula ? "changed" : null;
+  }
+  if (b && b.formula != null) return "added";
+  if (!a || !b) return "inputs";
+  return sameValue(a.value, b.value) ? null : "inputs";
+}
+
+// old, now: books from readBook. Returns { changes: [{ kind, sheet, cell, before, after }], sheetsAdded,
+// sheetsRemoved, counts, lost, ok }, changes in sheet, row, column order.
+export function diffBooks(old, now) {
+  const a = cellsOf(old), b = cellsOf(now);
+  const sheetsOf = (m) => new Set([...m.keys()].map((k) => split(k)[0]));
+  const sa = sheetsOf(a), sb = sheetsOf(b);
+  const sheetsAdded = [...sb].filter((s) => !sa.has(s)).sort(), sheetsRemoved = [...sa].filter((s) => !sb.has(s)).sort();
+  const text = (c) => (c == null ? "(empty)" : c.formula != null ? c.formula : typeof c.value === "string" ? `'${c.value}'` : String(c.value));
+  const order = (k) => { const [s, ref] = split(k); const m = /^([A-Z]+)(\d+)$/.exec(ref); return [s, Number(m[2]), columnNumber(m[1])]; };
+  const keys = [...new Set([...a.keys(), ...b.keys()])].map((k) => [k, order(k)])
+    .sort((x, y) => (x[1][0] < y[1][0] ? -1 : x[1][0] > y[1][0] ? 1 : x[1][1] - y[1][1] || x[1][2] - y[1][2]));
+  const changes = [];
+  for (const [k] of keys) {
+    const [sheet, cell] = split(k);
+    if (sheetsAdded.includes(sheet) || sheetsRemoved.includes(sheet)) continue;
+    const kind = diffKind(a.get(k), b.get(k));
+    if (kind) changes.push({ kind, sheet, cell, before: text(a.get(k)), after: text(b.get(k)) });
+  }
+  const counts = Object.fromEntries(DIFF_KINDS.map((x) => [x, changes.filter((c) => c.kind === x).length]));
+  const lost = changes.filter((c) => LOST.includes(c.kind));
+  return { changes, sheetsAdded, sheetsRemoved, counts, lost, ok: lost.length === 0 };
+}

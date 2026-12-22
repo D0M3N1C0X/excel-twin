@@ -98,18 +98,22 @@ class Diff:
         for s in self.shifted_sheets():
             print(f"note: {s} has many changed formulas: if rows or columns were inserted there, read its changes "
                   "with care")
-        print("no formula was lost" if self.ok else f"{len(self.lost)} formulas lost")
+        print("no formula was lost" if self.ok else _lost(len(self.lost)))
 
     def markdown(self, name: str) -> str:
         counts = self.counts()
         head = f"### {'✅' if self.ok else '❌'} {name}: " + (
-            "no formula lost" if self.ok else f"{len(self.lost)} formulas lost")
+            "no formula lost" if self.ok else _lost(len(self.lost)))
         lines = [head, "", " · ".join(f"{k} {v}" for k, v in counts.items()), ""]
         if self.lost:
             lines += ["| Cell | Change | Before | After |", "|---|---|---|---|"]
             lines += [f"| {c.sheet}!{c.cell} | {c.kind} | `{_md(c.before)}` | `{_md(c.after)}` |"
                       for c in self.lost[:50]]
         return "\n".join(lines) + "\n"
+
+
+def _lost(n: int) -> str:
+    return f"{n} formula lost" if n == 1 else f"{n} formulas lost"
 
 
 def _md(s: str) -> str:

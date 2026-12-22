@@ -11,6 +11,8 @@
 - `coverage` follows defined names (`=Base*2`, names local to a sheet too), in Python and in the browser
   (`names_from_file`, `coverage(..., names=...)`); `excel-twin coverage` reads them from the file.
 - A pre-commit hook, `excel-twin-diff`, refuses a commit in which a workbook lost a formula.
+- Demo: a "Compare two versions" tab runs the same comparison in the page (`diffBooks` in `web/engine.js`, checked
+  in CI against Python on `tests/fixtures/example_v2.xlsx`), with an example payroll whose total was pasted as a value.
 - The study measures the comparison on the same 540 planted errors (`study/diff_run.py`): it fails all 88 pasted
   values, none of the 452 edited formulas, and names the changed cell in all 540 copies.
 

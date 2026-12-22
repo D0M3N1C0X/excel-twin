@@ -4,7 +4,7 @@
 // cannot drift apart.
 import { readFileSync } from "node:fs";
 import { readBook, parseSheet } from "../../web/book.js";
-import { check, coverage, excelRound, references, shiftFormula } from "../../web/engine.js";
+import { check, coverage, diffBooks, excelRound, references, shiftFormula } from "../../web/engine.js";
 
 const v = JSON.parse(readFileSync(new URL("../fixtures/js_vectors.json", import.meta.url), "utf-8"));
 let checked = 0;
@@ -38,6 +38,14 @@ same(coverage(named.formulas).covered.size, 1, "without names");
 same(coverage(named.formulas, undefined, named.names).share, 1, "with names");
 same(references('=RATE(1,2,3)+Rate!A1+"Rate"', "S", new Map([["RATE", [{ sheet: "S", col1: 2, row1: 1, col2: 2, row2: 1 }]]])).length, 1,
   "a name is not a function, a sheet or a string");
+
+// two versions: the same changes test_diff.py expects from Python
+const v2 = await readBook(readFileSync(new URL("../fixtures/example_v2.xlsx", import.meta.url)));
+const d = diffBooks(book, v2);
+same(d.changes.map((x) => [x.kind, x.sheet, x.cell, x.before, x.after]), [
+  ["inputs", "MODEL", "B1", "22.83", "4"], ["pasted", "MODEL", "B3", "=ROUND(B1*B2,2)", "34.25"],
+  ["changed", "MODEL", "B4", '=IF(B3>30,"high","low")', '=IF(B3>40,"high","low")'], ["overwritten", "MODEL", "B5", "=B3/B2", "1"]], "diff");
+same(diffBooks(book, book).changes.length, 0, "a book compared with itself");
 
 // shared formulas, as Excel writes a block filled down and across
 same(shiftFormula("=B2*$C$1+Data!D2:D4&\"A1\"", 3, 1), "=C5*$C$1+Data!E5:E7&\"A1\"", "shared formula");

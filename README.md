@@ -82,7 +82,8 @@ The pasted values need a second check, one that looks at two versions instead of
 workbook with its previous version (another file, or the last git commit) and fails when a formula became a fixed
 number, was overwritten or was deleted. On the same 540 planted errors it failed **all 88 pasted values**, flagged
 none of the 452 edited formulas as lost, and named the exact changed cell in every copy, including the 41 errors the
-reconciliation let through ([study](study/REPORT.md#a-second-check-comparing-with-the-last-version)).
+reconciliation let through ([study](study/REPORT.md#a-second-check-comparing-with-the-last-version)). The demo's
+*Compare two versions* tab does the same with two files you open.
 
 ## Use
 
