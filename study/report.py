@@ -50,7 +50,26 @@ def load() -> dict:
     for s in sheets:
         s["covered"], s["formulas"] = int(s["covered"]), int(s["formulas"])
     run = json.loads((HERE / "results" / "run.json").read_text(encoding="utf-8"))
-    return {"mutants": mutants, "books": books, "sheets": sheets, "run": run}
+    diffs = read("diff.csv")
+    for x in diffs:
+        x["flagged"] = x["flagged"] == "True"
+        x["only_that_cell"] = x["only_that_cell"] == "True"
+    return {"mutants": mutants, "books": books, "sheets": sheets, "run": run, "diffs": diffs}
+
+
+def diff_numbers(d: dict) -> dict:
+    xs = d["diffs"]
+    missed = {(m["workbook"], m["id"]) for m in d["mutants"]
+              if m["cells_changed"] > 0 and not m["caught"]}
+    pasted = [x for x in xs if x["kind"] == "pasted_value"]
+    rest = [x for x in xs if x["kind"] != "pasted_value"]
+    return {"planted": len(xs), "pasted": len(pasted), "pasted_flagged": sum(x["flagged"] for x in pasted),
+            "pasted_as_pasted": sum(x["diff_kinds"] == "pasted" for x in pasted),
+            "pasted_as_cleared": sum(x["diff_kinds"] == "cleared" for x in pasted),
+            "rest": len(rest), "rest_flagged": sum(x["flagged"] for x in rest),
+            "located": sum(x["only_that_cell"] for x in xs),
+            "missed": len(missed),
+            "missed_by_check_located": sum(x["only_that_cell"] for x in xs if (x["workbook"], x["id"]) in missed)}
 
 
 def tally(rows: list[dict]) -> dict:
@@ -87,6 +106,7 @@ def numbers(d: dict) -> dict:
         "missed": missed, "missed_unreached": sum(not m["covered"] for m in missed),
         "unreached_caught_by_errors": unreached_by_errors,
         "missed_by_kind": Counter(m["kind"] for m in missed),
+        "diff": diff_numbers(d),
     }
 
 
@@ -200,6 +220,9 @@ def report(d: dict, n: dict) -> str:
         "formula can feed a checked figure through a range that `INDEX`, a rank or a count reads only in part, so "
         "an error in it can move a value without moving the figure that is checked.",
         "",
+        "### A second check: comparing with the last version",
+        "",
+        *diff_section(n),
         "### By workbook",
         "",
         "| Workbook | Checks | Formulas | Reached | Planted | Changed a value | Caught | Got through |",
@@ -255,11 +278,40 @@ def report(d: dict, n: dict) -> str:
         "```bash",
         'pip install -e ".[test]"         # and LibreOffice on PATH',
         "python study/run.py              # about an hour on four cores; writes study/results/",
+        "python study/diff_run.py         # a few minutes; the same errors seen by excel-twin diff",
         "python study/report.py           # writes this file and web/study.json",
         "```",
         "",
     ]
     return "\n".join(lines)
+
+
+def diff_section(n: dict) -> list[str]:
+    x = n["diff"]
+    return [
+        "A reconciliation looks at one version of the workbook. `excel-twin diff` compares two: the file as it "
+        "was (here, the recalculated baseline, with each formula's last result saved) and the file as it is. It "
+        "fails when a formula is lost: pasted over with a value, overwritten or deleted. Every planted error was "
+        "planted again in the baseline and the copy compared with it (`study/diff_run.py`, no recalculation "
+        "needed).",
+        "",
+        f"- **All {x['pasted_flagged']} of the {x['pasted']} values pasted over their formula failed the "
+        f"comparison**, the kind no reconciliation can see. {x['pasted_as_pasted']} were named as pasted values "
+        f"(the constant equals the result the formula showed); {x['pasted_as_cleared']} were formulas showing an "
+        "empty text, whose pasted value is an empty cell, and were named as deleted formulas.",
+        f"- **The other {x['rest']} errors edit a formula without removing it, and "
+        + ("none" if x["rest_flagged"] == 0 else f"{x['rest_flagged']}") + " failed the comparison**: a changed "
+        "formula is reported, not judged, because most edits are intended.",
+        f"- **In {x['located']} of the {x['planted']} copies the comparison named exactly the one cell that was "
+        f"changed**, including {x['missed_by_check_located']} of the {x['missed']} errors that changed a value "
+        "and got past the reconciliation. It says where to look; deciding whether the edit is right stays with the "
+        "person who reads it.",
+        "",
+        "The two checks answer different questions. The reconciliation asks whether the workbook agrees with the "
+        "model today; the comparison asks what changed since the last version, and refuses a formula that turned "
+        "into a number.",
+        "",
+    ]
 
 
 def page_data(d: dict, n: dict) -> dict:
@@ -271,6 +323,7 @@ def page_data(d: dict, n: dict) -> dict:
         "totals": {k: t[k] for k in ("planted", "changed", "caught", "missed", "none")},
         "finding": {"missed_unreached": n["missed_unreached"], "reached_caught": r["caught"],
                     "reached_changed": r["changed"]},
+        "diff": n["diff"],
         "kinds": [{k: x[k] for k in ("kind", "planted", "caught", "missed", "none")} for x in n["kinds"]],
         "books": [{"repo": b["repo"], "file": file_of[b["repo"]], "checks": b["checks"], "formulas": b["formulas"],
                    "covered": b["covered"], "planted": b["planted"], "changed": b["changed"], "caught": b["caught"],

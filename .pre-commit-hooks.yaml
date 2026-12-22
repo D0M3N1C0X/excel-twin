@@ -1,0 +1,12 @@
+# For other repositories: refuse a commit in which a workbook lost a formula (pasted over, overwritten or deleted)
+# since the last commit. In your .pre-commit-config.yaml:
+#
+#   - repo: https://github.com/D0M3N1C0X/excel-twin
+#     rev: v0.4.0
+#     hooks:
+#       - id: excel-twin-diff
+- id: excel-twin-diff
+  name: excel-twin diff (no formula lost since the last commit)
+  entry: excel-twin diff --git HEAD
+  language: python
+  files: \.(xlsx|xlsm)$

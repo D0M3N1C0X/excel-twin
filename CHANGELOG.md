@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 — unreleased
+
+- `excel-twin diff OLD NEW` and `excel-twin diff BOOK ... --git [REF]`: what changed between two versions of a
+  workbook, cell by cell (`excel_twin.diff`). It fails when a formula was lost: a value pasted over it (named as such
+  when the constant equals the result the formula last showed), a typed value or a deletion. Edited formulas and
+  changed inputs are reported, not failed. `--summary` writes Markdown, `--all` lists every change.
+- A pre-commit hook, `excel-twin-diff`, refuses a commit in which a workbook lost a formula.
+- The study measures the comparison on the same 540 planted errors (`study/diff_run.py`): it fails all 88 pasted
+  values, none of the 452 edited formulas, and names the changed cell in all 540 copies.
+
 ## 0.3.0 — 2026-12-22
 
 - `Reconciliation` (`excel_twin.write`): build the sheet from Python, one `add("Sheet!B3", value)` per figure; it

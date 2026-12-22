@@ -16,6 +16,18 @@
   "reached_caught": 199,
   "reached_changed": 208
  },
+ "diff": {
+  "planted": 540,
+  "pasted": 88,
+  "pasted_flagged": 88,
+  "pasted_as_pasted": 85,
+  "pasted_as_cleared": 3,
+  "rest": 452,
+  "rest_flagged": 0,
+  "located": 540,
+  "missed": 41,
+  "missed_by_check_located": 41
+ },
  "kinds": [
   {
    "kind": "range_short",

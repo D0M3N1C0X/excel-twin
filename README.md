@@ -51,6 +51,7 @@ anywhere holds a formula error (`#REF!`, `#DIV/0!`, …).
 | `coverage` | Which formulas the Reconciliation sheet reaches, following references back from every checked cell, and which it never compares |
 | `write` | `Reconciliation`: builds the sheet from (cell, Python value) pairs, with formulas, match column and summary |
 | `example` | The payroll behind `excel-twin example`, built right or with one formula typed wrong |
+| `diff` | What changed between two versions of a workbook, cell by cell; fails when a formula was pasted over, overwritten or deleted |
 | `mutate` | Plants one known error in a copy (seven kinds, from a range one row short to a value pasted over its formula), to measure what the check can see |
 
 ## One bug it corrects
@@ -77,12 +78,18 @@ wrong at the next refresh, invisible to any check. 32 of the 41 errors that got 
 reaches, 18 of them on a cover, summary, timeline or dashboard. `excel-twin coverage` lists those formulas for any
 workbook, and the [browser demo](https://d0m3n1c0x.github.io/excel-twin/tool/) shows them cell by cell.
 
+The pasted values need a second check, one that looks at two versions instead of one. `excel-twin diff` compares a
+workbook with its previous version (another file, or the last git commit) and fails when a formula became a fixed
+number, was overwritten or was deleted. On the same 540 planted errors it failed **all 88 pasted values**, flagged
+none of the 452 edited formulas as lost, and named the exact changed cell in every copy, including the 41 errors the
+reconciliation let through ([study](study/REPORT.md#a-second-check-comparing-with-the-last-version)).
+
 ## Use
 
 ### Try it in one minute
 
 ```bash
-pip install "excel-twin[formulas] @ git+https://github.com/D0M3N1C0X/excel-twin@v0.3.0"
+pip install "excel-twin[formulas] @ git+https://github.com/D0M3N1C0X/excel-twin@v0.4.0"
 excel-twin example payroll.xlsx                    # a small payroll: model, workbook, Reconciliation sheet
 excel-twin check payroll.xlsx --formulas           # 9 of 9 checks match
 excel-twin example broken.xlsx --break             # the same payroll with one formula typed wrong
@@ -123,12 +130,24 @@ excel-twin check deliverables/model.xlsx --formulas      # pure Python
 excel-twin check model.xlsx --summary report.md          # also write the result as Markdown
 excel-twin coverage deliverables/model.xlsx --min 0.9    # fail if fewer than 90% of formulas are reached
 excel-twin same-as-git deliverables/model.xlsx           # rebuilt file has the committed content
+excel-twin diff old/model.xlsx model.xlsx                # fails if a formula became a number, was overwritten or deleted
+excel-twin diff deliverables/*.xlsx --git                # the same, against the last commit
+```
+
+### Before every commit, with pre-commit
+
+```yaml
+# .pre-commit-config.yaml
+- repo: https://github.com/D0M3N1C0X/excel-twin
+  rev: v0.4.0
+  hooks:
+    - id: excel-twin-diff      # refuses a commit in which a workbook lost a formula
 ```
 
 ### On every push, as a GitHub Action
 
 ```yaml
-- uses: D0M3N1C0X/excel-twin@v0.3.0
+- uses: D0M3N1C0X/excel-twin@v0.4.0
   with:
     workbooks: deliverables/*.xlsx
     min-coverage: "0.9"          # optional

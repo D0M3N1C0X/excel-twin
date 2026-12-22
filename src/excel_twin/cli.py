@@ -2,6 +2,7 @@
     excel-twin check BOOK.xlsx [--formulas | --recalc] [--sheet NAME] [--item-col B] [--summary-cell B3] [--yes Yes]
                                [--summary FILE]
     excel-twin coverage BOOK.xlsx [--sheet NAME] [--min SHARE]
+    excel-twin diff OLD.xlsx NEW.xlsx [--summary FILE] [--all]    or    excel-twin diff BOOK.xlsx ... --git [REF]
     excel-twin example OUT.xlsx [--break]
     excel-twin recalc BOOK.xlsx OUT_DIR
     excel-twin same-as-git FILE [FILE ...] [--ref HEAD]
@@ -33,6 +34,12 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--workbook-col", default="E")
     v.add_argument("--first-row", type=int, default=7)
     v.add_argument("--min", type=float, help="fail when the share of formulas reached is below this, e.g. 0.9")
+    d = sub.add_parser("diff", help="what changed between two versions; fails when a formula became a value")
+    d.add_argument("files", nargs="+", type=Path, metavar="BOOK", help="OLD NEW, or any number of files with --git")
+    d.add_argument("--git", nargs="?", const="HEAD", metavar="REF",
+                   help="compare the file with its version at this git revision (default HEAD)")
+    d.add_argument("--summary", type=Path, help="append the result as Markdown to this file")
+    d.add_argument("--all", action="store_true", help="also list changed and added formulas and changed inputs")
     e = sub.add_parser("example", help="write a small model with a Reconciliation sheet, to try the tool")
     e.add_argument("out", type=Path)
     e.add_argument("--break", dest="broken", action="store_true", help="with one formula typed wrong")
@@ -76,6 +83,31 @@ def main(argv: list[str] | None = None) -> int:
             print(f"::error::{cov.share:.1%} of formulas reached, below the minimum of {a.min:.1%}")
             return 1
         return 0
+    if a.command == "diff":
+        from . import diff
+        if a.git is not None:
+            pairs: list[tuple[str, Path | None, Path]] = [(f"{f} since {a.git}", None, f) for f in a.files]
+        elif len(a.files) == 2:
+            pairs = [(f"{a.files[0]} → {a.files[1]}", a.files[0], a.files[1])]
+        else:
+            ap.error("give two workbooks, OLD and NEW, or one or more with --git")
+        lost = 0
+        for name, old, new in pairs:
+            try:
+                result = diff.diff(old, new) if old is not None else diff.diff_against_git(new, a.git)
+            except FileNotFoundError as e:
+                print(f"skipped: {e} (a new file has no earlier version)")
+                continue
+            print(f"## {name}")
+            result.print()
+            if a.all:
+                for ch in result.of("changed", "added", "inputs"):
+                    print(f"{ch.kind}: {ch.sheet}!{ch.cell}: {ch.before} -> {ch.after}")
+            if a.summary:
+                with a.summary.open("a", encoding="utf-8") as f:
+                    f.write(result.markdown(name) + "\n")
+            lost += not result.ok
+        return 1 if lost else 0
     if a.command == "recalc":
         from . import recalc
         print(f"recalculated -> {recalc.recalc(a.workbook, a.out_dir)}")

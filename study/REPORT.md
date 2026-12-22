@@ -63,6 +63,16 @@ Errors were planted on a sheet drawn at random, so sheets with few formulas (sum
 
 The 9 errors that got through in reached formulas show why reach is an upper bound: a formula can feed a checked figure through a range that `INDEX`, a rank or a count reads only in part, so an error in it can move a value without moving the figure that is checked.
 
+### A second check: comparing with the last version
+
+A reconciliation looks at one version of the workbook. `excel-twin diff` compares two: the file as it was (here, the recalculated baseline, with each formula's last result saved) and the file as it is. It fails when a formula is lost: pasted over with a value, overwritten or deleted. Every planted error was planted again in the baseline and the copy compared with it (`study/diff_run.py`, no recalculation needed).
+
+- **All 88 of the 88 values pasted over their formula failed the comparison**, the kind no reconciliation can see. 85 were named as pasted values (the constant equals the result the formula showed); 3 were formulas showing an empty text, whose pasted value is an empty cell, and were named as deleted formulas.
+- **The other 452 errors edit a formula without removing it, and none failed the comparison**: a changed formula is reported, not judged, because most edits are intended.
+- **In 540 of the 540 copies the comparison named exactly the one cell that was changed**, including 41 of the 41 errors that changed a value and got past the reconciliation. It says where to look; deciding whether the edit is right stays with the person who reads it.
+
+The two checks answer different questions. The reconciliation asks whether the workbook agrees with the model today; the comparison asks what changed since the last version, and refuses a formula that turned into a number.
+
 ### By workbook
 
 | Workbook | Checks | Formulas | Reached | Planted | Changed a value | Caught | Got through |
@@ -169,5 +179,6 @@ The figures a reader sees first should be among those checked. A reconciliation 
 ```bash
 pip install -e ".[test]"         # and LibreOffice on PATH
 python study/run.py              # about an hour on four cores; writes study/results/
+python study/diff_run.py         # a few minutes; the same errors seen by excel-twin diff
 python study/report.py           # writes this file and web/study.json
 ```
