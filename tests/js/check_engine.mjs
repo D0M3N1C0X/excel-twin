@@ -57,4 +57,24 @@ parseSheet('<sheetData><row r="2"><c r="B2"><f t="shared" ref="B2:B4" si="0">A2*
 same([...formulas], [["S\tB2", "=A2*2"], ["S\tB3", "=A3*2"]], "shared formulas expanded, booleans skipped");
 same([...values], [["S\tB2", 2], ["S\tC2", "text"], ["S\tB3", 4], ["S\tC3", "#DIV/0!"], ["S\tD3", 1]], "cell values");
 
+
+// odd shapes of real workbooks (tests/fixtures/odd/make.py): the page reads all but the encrypted one, and gives
+// the same formulas and values the Python package gives where openpyxl can read the file (tests/test_odd_files.py)
+const odd = async (name) => readBook(readFileSync(new URL(`../fixtures/odd/${name}`, import.meta.url)));
+const plain = { formulas: [["MODEL\tB1", "=1+1"], ["MODEL\tB2", "=B1*3"]],
+  values: [["MODEL\tA1", "="], ["MODEL\tB1", 2], ["MODEL\tA2", "=SUM(1)"], ["MODEL\tB2", 6]] };
+for (const name of ["text_equals.xlsx", "backslash.xlsx", "strict.xlsx"]) {
+  const b = await odd(name);
+  same([...b.formulas], plain.formulas, `${name} formulas`);
+  same([...b.values], plain.values, `${name} values`);
+  same(diffBooks(b, b).changes.length, 0, `${name} against itself`);
+}
+const pre = await odd("prefixed.xlsx");
+same(pre.sheetNames, ["Model"], "prefixed sheet");
+same([...pre.formulas], [["MODEL\tB1", "=3*4"]], "prefixed formulas");
+same([...pre.values], [["MODEL\tA1", "a\nb & <c>"], ["MODEL\tB1", 12], ["MODEL\tA2", "2026-12-23"], ["MODEL\tB2", "Tokyo"]],
+  "prefixed values");
+const refused = await odd("encrypted.xlsx").then(() => "", (e) => e.message);
+same(/password-protected/.test(refused), true, "encrypted file refused with a reason");
+
 console.log(`${checked} of ${checked} values agree with the Python package`);

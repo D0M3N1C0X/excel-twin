@@ -8,6 +8,8 @@ correction: Excel's ROUND.
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
+from ._cells import cells, check_readable, load
+
 
 def excel_round(x: float, d: int) -> float:
     """Excel's ROUND: the value is first cut to 15 significant digits, then rounded half away from zero,
@@ -22,14 +24,15 @@ def excel_round(x: float, d: int) -> float:
 
 
 def values_from_saved(path: Path) -> dict[tuple[str, str], object]:
-    from openpyxl import load_workbook
-    wb = load_workbook(path, data_only=True, read_only=True)
+    wb = load(path, data_only=True, read_only=True)
     out: dict[tuple[str, str], object] = {}
-    for ws in wb.worksheets:
-        for row in ws.iter_rows():
-            for cell in row:
+    try:
+        for ws in wb.worksheets:
+            for cell in cells(ws):
                 if cell.value is not None:
                     out[(ws.title.upper(), cell.coordinate)] = cell.value
+    finally:
+        wb.close()
     return out
 
 
@@ -41,6 +44,7 @@ def values_from_formulas(path: Path) -> dict[tuple[str, str], object]:
         from formulas.functions import FUNCTIONS, wrap_ufunc
     except ImportError as e:  # pragma: no cover
         raise RuntimeError("install the optional dependency: pip install 'excel-twin[formulas]'") from e
+    check_readable(path)
     FUNCTIONS["ROUND"] = wrap_ufunc(excel_round)
     solution = formulas.ExcelModel().loads(str(path)).finish().calculate()
     out = {}

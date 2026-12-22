@@ -20,6 +20,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ._cells import BOOLEAN as BOOLEAN  # kept here for code that imports it from coverage
+from ._cells import cells, check_readable, formula, load
 from .reconcile import DEFAULT, Layout
 
 # Formula text keyed like Values: (SHEET NAME IN UPPER CASE, "A1") -> "=..."
@@ -40,8 +42,6 @@ REFERENCE = re.compile(
 # expression is in web/engine.js.
 NAME = re.compile(r"(?<![A-Za-z0-9_.$'!\\])([A-Za-z_\\][A-Za-z0-9_.]*)(?![A-Za-z0-9_.(!\[])")
 _DEFINED = re.compile(r"<definedName\b([^>]*)>([^<]*)</definedName>")
-# LibreOffice saves a TRUE or FALSE typed into a cell as the formula =TRUE() or =FALSE(): a constant, not a formula.
-BOOLEAN = re.compile(r"=(TRUE|FALSE)\(\)", re.I)
 _PARTS = re.compile(r"\$?([A-Z]{1,3})\$?(\d*)")
 MAX_ROW = 1_048_576
 
@@ -111,8 +111,12 @@ def references(formula: str, sheet: str, names: Names | None = None) -> list[Are
 def names_from_file(path: Path) -> dict[str, list[Area]]:
     """The workbook's defined names that point at cells, read from xl/workbook.xml. Names Excel keeps for itself
     (print areas, filters) and names that are not references (a constant, a formula) are left out."""
+    check_readable(path)
     with zipfile.ZipFile(path) as z:
-        xml = z.read("xl/workbook.xml").decode("utf-8")
+        names = {n.lower().replace("\\", "/"): n for n in z.namelist()}
+        if "xl/workbook.xml" not in names:
+            return {}                     # a package laid out another way: openpyxl reports it when it reads cells
+        xml = z.read(names["xl/workbook.xml"]).decode("utf-8")
     sheets = [html.unescape(m.group(1)) for m in re.finditer(r'<sheet\b[^>]*?\bname="([^"]*)"', xml)]
     out: dict[str, list[Area]] = {}
     for m in _DEFINED.finditer(xml):
@@ -133,20 +137,16 @@ def names_from_file(path: Path) -> dict[str, list[Area]]:
 
 def formulas_from_file(path: Path) -> dict[tuple[str, str], str]:
     """Every formula in a workbook, as written (not calculated); array formulas included."""
-    from openpyxl import load_workbook
-    from openpyxl.worksheet.formula import ArrayFormula
-    wb = load_workbook(path, read_only=True)
+    wb = load(path, read_only=True)
     out: dict[tuple[str, str], str] = {}
-    for ws in wb.worksheets:
-        for row in ws.iter_rows():
-            for cell in row:
-                v = cell.value
-                if isinstance(v, ArrayFormula):
-                    v = v.text
-                if isinstance(v, str) and v.startswith("=") and cell.coordinate is not None \
-                        and not BOOLEAN.fullmatch(v):
-                    out[(ws.title.upper(), cell.coordinate)] = v
-    wb.close()
+    try:
+        for ws in wb.worksheets:
+            for cell in cells(ws):
+                f = formula(cell)
+                if f is not None:
+                    out[(ws.title.upper(), cell.coordinate)] = f
+    finally:
+        wb.close()
     return out
 
 

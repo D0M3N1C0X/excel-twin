@@ -18,7 +18,7 @@ const dict = {
     cmpWaiting: "Now open the other version.", cmpLostTitle: "Formulas lost", cmpOtherTitle: "Other changes",
     cmpOtherSub: "Edited formulas, new formulas and changed inputs are listed, not judged: most are intended.",
     cmpNote: "The same comparison runs from the command line (excel-twin diff old.xlsx new.xlsx, or --git against the last commit) and as a pre-commit hook. On the 540 errors of the study it caught all 88 pasted values.",
-    cmpOkTitle: "No formula lost", cmpOkSub: "{c} formulas edited, {a} added, {i} inputs changed.",
+    cmpOkTitle: "No formula lost", cmpOkSub: "Formulas edited: {c}. Added: {a}. Inputs changed: {i}.",
     cmpBadTitle: "{n} formulas lost", cmpBadTitle1: "One formula lost", cmpBadSub: "A formula became a fixed value, was typed over or was deleted: these cells will not follow the next refresh.",
     cmpSame: "The two versions hold the same formulas and values.", cmpSheets: "Sheets added: {a}. Sheets removed: {r}.",
     d_pasted: "Pasted as a value", d_overwritten: "Typed over", d_cleared: "Deleted", d_changed: "Formula edited",
@@ -31,9 +31,10 @@ const dict = {
     exampleNote: "The payroll is the one “excel-twin example” writes; the others are the eleven workbooks of this portfolio. All were recalculated by LibreOffice when this page was published.",
     advanced: "The sheet has another layout", oSheet: "Sheet", oSheetHint: "Found by name when left empty", oFirst: "First row",
     oItem: "Item column", oWb: "Formula column", oMatch: "Match column", oYes: "Word for a match", oYesHint: "Read from the sheet when left empty",
-    reading: "Reading {name}…", loaded: "{name}: {sheets} sheets, {formulas} formulas.",
+    reading: "Reading {name}…", loaded: "{name}: {sheets}, {formulas}.", nSheets: "{n} sheets", nSheets1: "1 sheet", nFormulas: "{n} formulas", nFormulas1: "1 formula",
     noSheet: "No Reconciliation sheet found. Name it in “The sheet has another layout”.",
     scanTitle: "No Reconciliation sheet: {n} formulas scanned, no formula errors",
+    scanTitle1: "No Reconciliation sheet: 1 formula scanned, no formula error",
     scanBadTitle: "No Reconciliation sheet: {e} of {n} formulas end in an error",
     scanSub: "Formula errors were looked for in every cell. To compare the figures with a model, add a Reconciliation sheet (below), or name it in “The sheet has another layout”.",
     kFormulas: "Formulas", kSheets: "Sheets",
@@ -41,10 +42,12 @@ const dict = {
     startSub: "Without one, only formula errors can be found. With one, every figure your Python model computed is compared with the cell that should show it, inside the workbook itself.",
     startLink: "The full guide on GitHub",
     noValues: "This file has formulas but no saved results: it was written by a script and never calculated. Open and save it once in Excel or LibreOffice, or run excel-twin recalc, then open it here.",
-    notXlsx: "This is not an .xlsx workbook: {err}", exampleMissing: "The example could not be loaded ({err}).",
+    notXlsx: "This file could not be read: {err}.", exampleMissing: "The example could not be loaded ({err}).",
     okTitle: "All {n} checks match, and no cell holds a formula error",
+    okTitle1: "The one check matches, and no cell holds a formula error",
     okSub: "Python and the workbook agree on every reconciled figure. That proves they are consistent, not that either is right.",
-    badTitle: "{bad} of {n} checks do not match", badErrTitle: "{e} cells hold a formula error",
+    badTitle: "{bad} of {n} checks do not match", badTitle1: "1 of {n} checks does not match",
+    badErrTitle: "{e} cells hold a formula error", badErrTitle1: "One cell holds a formula error",
     badSub: "The workbook and the model disagree. Rows that do not match and the cells in error are listed below.",
     noRows: "The Reconciliation sheet has no labelled rows from row {row}: nothing was checked, which is not a pass.",
     kChecks: "Checks", kBad: "Do not match", kErr: "Formula errors", kReach: "Formulas reached",
@@ -100,7 +103,7 @@ const dict = {
     cmpWaiting: "Ora apri l'altra versione.", cmpLostTitle: "Formule perse", cmpOtherTitle: "Altre modifiche",
     cmpOtherSub: "Formule modificate, formule nuove e dati di input cambiati sono elencati, non giudicati: di solito sono voluti.",
     cmpNote: "Lo stesso confronto si fa da riga di comando (excel-twin diff vecchio.xlsx nuovo.xlsx, oppure --git rispetto all'ultimo commit) e come hook di pre-commit. Sui 540 errori dello studio ha preso tutti gli 88 valori incollati.",
-    cmpOkTitle: "Nessuna formula persa", cmpOkSub: "{c} formule modificate, {a} aggiunte, {i} input cambiati.",
+    cmpOkTitle: "Nessuna formula persa", cmpOkSub: "Formule modificate: {c}. Aggiunte: {a}. Input cambiati: {i}.",
     cmpBadTitle: "{n} formule perse", cmpBadTitle1: "Una formula persa", cmpBadSub: "Una formula è diventata un valore fisso, è stata sovrascritta o cancellata: queste celle non seguiranno il prossimo aggiornamento.",
     cmpSame: "Le due versioni hanno le stesse formule e gli stessi valori.", cmpSheets: "Fogli aggiunti: {a}. Fogli tolti: {r}.",
     d_pasted: "Incollata come valore", d_overwritten: "Sovrascritta", d_cleared: "Cancellata", d_changed: "Formula modificata",
@@ -113,9 +116,10 @@ const dict = {
     exampleNote: "Il cedolino è quello che scrive “excel-twin example”; gli altri sono gli undici workbook di questo portfolio. Tutti ricalcolati da LibreOffice quando la pagina è stata pubblicata.",
     advanced: "Il foglio ha un'altra struttura", oSheet: "Foglio", oSheetHint: "Se vuoto, cercato per nome", oFirst: "Prima riga",
     oItem: "Colonna della voce", oWb: "Colonna della formula", oMatch: "Colonna del confronto", oYes: "Parola per «uguale»", oYesHint: "Se vuota, letta dal foglio",
-    reading: "Leggo {name}…", loaded: "{name}: {sheets} fogli, {formulas} formule.",
+    reading: "Leggo {name}…", loaded: "{name}: {sheets}, {formulas}.", nSheets: "{n} fogli", nSheets1: "1 foglio", nFormulas: "{n} formule", nFormulas1: "1 formula",
     noSheet: "Nessun foglio di riconciliazione trovato. Indicalo in «Il foglio ha un'altra struttura».",
     scanTitle: "Nessun foglio di riconciliazione: {n} formule controllate, nessun errore di formula",
+    scanTitle1: "Nessun foglio di riconciliazione: 1 formula controllata, nessun errore di formula",
     scanBadTitle: "Nessun foglio di riconciliazione: {e} formule su {n} finiscono in errore",
     scanSub: "Gli errori di formula sono stati cercati in ogni cella. Per confrontare le cifre con un modello, aggiungi un foglio di riconciliazione (qui sotto), o indicalo in «Il foglio ha un'altra struttura».",
     kFormulas: "Formule", kSheets: "Fogli",
@@ -123,10 +127,12 @@ const dict = {
     startSub: "Senza, si trovano solo gli errori di formula. Con il foglio, ogni cifra calcolata dal modello Python viene confrontata con la cella che dovrebbe mostrarla, dentro il workbook stesso.",
     startLink: "La guida completa su GitHub",
     noValues: "Questo file ha formule ma nessun risultato salvato: è stato scritto da uno script e mai calcolato. Aprilo e salvalo una volta in Excel o LibreOffice, oppure esegui excel-twin recalc, poi aprilo qui.",
-    notXlsx: "Questo non è un workbook .xlsx: {err}", exampleMissing: "Non riesco a caricare l'esempio ({err}).",
+    notXlsx: "Non riesco a leggere questo file: {err}.", exampleMissing: "Non riesco a caricare l'esempio ({err}).",
     okTitle: "Tutti i {n} controlli tornano, e nessuna cella ha un errore di formula",
+    okTitle1: "L'unico controllo torna, e nessuna cella ha un errore di formula",
     okSub: "Python e il workbook concordano su ogni cifra riconciliata. Questo prova che sono coerenti, non che uno dei due sia giusto.",
-    badTitle: "{bad} controlli su {n} non tornano", badErrTitle: "{e} celle hanno un errore di formula",
+    badTitle: "{bad} controlli su {n} non tornano", badTitle1: "1 controllo su {n} non torna",
+    badErrTitle: "{e} celle hanno un errore di formula", badErrTitle1: "Una cella ha un errore di formula",
     badSub: "Workbook e modello non concordano. Sotto trovi le righe che non tornano e le celle in errore.",
     noRows: "Il foglio di riconciliazione non ha righe con una voce dalla riga {row}: non è stato controllato nulla, e questo non è un esito positivo.",
     kChecks: "Controlli", kBad: "Non tornano", kErr: "Errori di formula", kReach: "Formule raggiunte",
@@ -173,6 +179,17 @@ const dict = {
 
 const i18n = createI18n(dict, "en");
 const t = i18n.t;
+// the singular form of a count string (key + "1") when there is one and the count is 1
+const tn = (key, n, vars = {}) => t(n === 1 && t(`${key}1`) !== `${key}1` ? `${key}1` : key, { n: i18n.number(n), ...vars });
+// web/book.js explains in English why a file cannot be read; the Italian page says the same in Italian
+const READ_ERRORS_IT = [
+  [/password-protected or in the old \.xls/, "il file è protetto da password o nel vecchio formato .xls: salvalo come .xlsx senza password"],
+  [/password-protected/, "i file Excel protetti da password non sono supportati"],
+  [/^not a zip file|^not an Excel workbook/, "non è un workbook Excel (.xlsx)"],
+  [/damaged|incomplete/, "il file è danneggiato: aprilo in Excel o LibreOffice e salvalo di nuovo come .xlsx"],
+  [/ZIP64|multi-disk|unsupported compression/, "il file è salvato in un formato zip che la pagina non legge: salvalo di nuovo come .xlsx"],
+];
+const readError = (err) => (i18n.lang === "it" ? READ_ERRORS_IT.find(([re]) => re.test(err.message))?.[1] : null) ?? err.message;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const PAGE = 15;
@@ -227,7 +244,7 @@ function run() {
     // any workbook: no figures to compare, but every cell can still be scanned for formula errors
     const r = check(book.data.values, { ...DEFAULT_LAYOUT, sheet: "\u0000" });
     result = { scan: true, r };
-    message(t("loaded", { name: book.name, sheets: book.data.sheetNames.length, formulas: i18n.number(book.data.formulas.size) }));
+    message(t("loaded", { name: book.name, sheets: tn("nSheets", book.data.sheetNames.length), formulas: tn("nFormulas", book.data.formulas.size) }));
     render();
     return;
   }
@@ -238,7 +255,7 @@ function run() {
   result = { layout, r, c, uncovered };
   showRows = PAGE; showUn = PAGE;
   rowFilter = r.mismatches.length ? "bad" : "all";
-  message(t("loaded", { name: book.name, sheets: book.data.sheetNames.length, formulas: i18n.number(book.data.formulas.size) }));
+  message(t("loaded", { name: book.name, sheets: tn("nSheets", book.data.sheetNames.length), formulas: tn("nFormulas", book.data.formulas.size) }));
   render();
 }
 
@@ -254,10 +271,10 @@ function render() {
   let title, sub;
   if (scan) {
     const n = i18n.number(book.data.formulas.size);
-    title = errs ? t("scanBadTitle", { e: i18n.number(errs), n }) : t("scanTitle", { n }); sub = t("scanSub");
+    title = errs ? t("scanBadTitle", { e: i18n.number(errs), n }) : tn("scanTitle", book.data.formulas.size); sub = t("scanSub");
   } else if (!r.checks) { title = t("noRows", { row: layout.firstRow }); sub = ""; }
-  else if (r.ok) { title = t("okTitle", { n: i18n.number(r.checks) }); sub = t("okSub"); }
-  else { title = bad ? t("badTitle", { bad: i18n.number(bad), n: i18n.number(r.checks) }) : t("badErrTitle", { e: i18n.number(errs) }); sub = t("badSub"); }
+  else if (r.ok) { title = tn("okTitle", r.checks); sub = t("okSub"); }
+  else { title = bad ? t(bad === 1 ? "badTitle1" : "badTitle", { bad: i18n.number(bad), n: i18n.number(r.checks) }) : tn("badErrTitle", errs, { e: i18n.number(errs) }); sub = t("badSub"); }
   $("verdict").className = `verdict ${(scan ? !errs : r.ok) ? "is-good" : "is-bad"}`;
   $("verdict").innerHTML = `${icon}<div><strong>${esc(title)}</strong><span>${esc(sub)}</span></div>`;
   const kpi = (k, v, cls = "") => `<div class="s-kpi ${cls}"><div class="k">${esc(t(k))}</div><div class="v">${esc(v)}</div></div>`;
@@ -321,7 +338,7 @@ async function open(name, buffer) {
   $("risultati").style.display = "none";
   await new Promise((r) => setTimeout(r, 30));          // let the message paint before a long parse
   try { book = { name, data: await readBook(buffer) }; }
-  catch (err) { book = null; message(t("notXlsx", { err: err.message }), "error"); return; }
+  catch (err) { book = null; message(t("notXlsx", { err: readError(err) }), "error"); return; }
   run();
 }
 
@@ -368,7 +385,7 @@ let showOther = 25;
 function cmpMessage(text, kind = "info") { const m = $("cmp-msg"); m.textContent = text; m.className = `s-msg is-shown is-${kind}`; }
 async function openVersion(which, name, buffer) {
   try { versions[which] = { name, data: await readBook(buffer) }; }
-  catch (err) { versions[which] = null; cmpMessage(t("notXlsx", { err: err.message }), "error"); return; }
+  catch (err) { versions[which] = null; cmpMessage(t("notXlsx", { err: readError(err) }), "error"); return; }
   const drop = $(`drop-${which}`);
   drop.classList.add("is-done");
   drop.querySelector("span").innerHTML = `<span class="file">${esc(name)}</span>`;

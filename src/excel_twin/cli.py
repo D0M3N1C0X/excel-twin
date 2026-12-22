@@ -16,6 +16,15 @@ from . import determinism, evaluate, reconcile
 
 
 def main(argv: list[str] | None = None) -> int:
+    from ._cells import UnreadableWorkbook
+    try:
+        return _main(argv)
+    except UnreadableWorkbook as e:
+        print(f"excel-twin: {e}", file=sys.stderr)
+        return 2
+
+
+def _main(argv: list[str] | None = None) -> int:
     os.environ.setdefault("TQDM_DISABLE", "1")  # `formulas` draws a progress bar that would bury the report
     ap = argparse.ArgumentParser(prog="excel-twin", description="Prove a workbook's formulas reproduce a Python model.")
     sub = ap.add_subparsers(dest="command", required=True)

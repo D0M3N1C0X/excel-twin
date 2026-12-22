@@ -16,6 +16,7 @@ match while no cell holds a formula error.
     mutate        plant one known error in a copy, to measure what the check can see
 """
 from . import coverage, diff, mutate
+from ._cells import UnreadableWorkbook
 from .coverage import Coverage, formulas_from_file
 from .determinism import differences, normalise, same_content
 from .diff import Diff
@@ -25,5 +26,5 @@ from .write import Reconciliation
 
 __all__ = ["ERRORS", "Coverage", "Diff", "Layout", "Reconciliation", "Report", "Values", "check", "count_checks",
            "coverage", "diff", "differences", "excel_round", "formulas_from_file", "labelled_rows", "mutate",
-           "normalise", "same_content", "values_from_formulas", "values_from_saved"]
-__version__ = "0.4.0"
+           "normalise", "same_content", "UnreadableWorkbook", "values_from_formulas", "values_from_saved"]
+__version__ = "0.4.1"
