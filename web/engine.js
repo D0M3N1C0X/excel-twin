@@ -108,6 +108,8 @@ export function detectLayout(values, sheetNames) {
 // The same expression as coverage.REFERENCE in Python.
 const REFERENCE = /(?<![A-Za-z0-9_.$'])(?:('(?:[^']|'')+'|[A-Za-z_][A-Za-z0-9_.]*)!)?(\$?[A-Z]{1,3}\$?\d+|\$?[A-Z]{1,3}(?=:))(?::(\$?[A-Z]{1,3}\$?\d+|\$?[A-Z]{1,3}))?(?![A-Za-z0-9_(!])/g;
 const STRING = /"(?:[^"]|"")*"/g;
+// A defined name: the same expression as coverage.NAME in Python.
+const NAME = /(?<![A-Za-z0-9_.$'!\\])([A-Za-z_\\][A-Za-z0-9_.]*)(?![A-Za-z0-9_.(!\[])/g;
 export const MAX_ROW = 1048576;
 
 export function columnNumber(letters) { let n = 0; for (const ch of letters) n = n * 26 + ch.charCodeAt(0) - 64; return n; }
@@ -117,9 +119,17 @@ function corner(ref, whole) {
   return [columnNumber(m[1]), m[2] ? Number(m[2]) : whole];
 }
 
-export function references(formula, sheet) {
+// names: Map "NAME" or "SHEET!NAME" (upper case) -> [area, ...], as readBook gives it; optional.
+export function references(formula, sheet, names = null) {
   const text = formula.replace(STRING, '""');
   const out = [];
+  if (names && names.size) {
+    for (const m of text.matchAll(NAME)) {
+      const n = m[1].toUpperCase();
+      const areas = names.get(`${sheet.toUpperCase()}!${n}`) ?? names.get(n);
+      if (areas) out.push(...areas);
+    }
+  }
   for (const m of text.matchAll(REFERENCE)) {
     const [whole, name, a, b0] = m;
     const b = b0 ?? a;
@@ -135,7 +145,7 @@ function lowerBound(a, x) { let lo = 0, hi = a.length; while (lo < hi) { const m
 function upperBound(a, x) { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] <= x) lo = m + 1; else hi = m; } return lo; }
 
 // formulas: Map key -> "=..." ; returns { formulas, covered: Set of keys, bySheet: [[sheet, covered, total], ...] }
-export function coverage(formulas, layout = DEFAULT_LAYOUT) {
+export function coverage(formulas, layout = DEFAULT_LAYOUT, names = null) {
   const rec = layout.sheet.toUpperCase(), col = layout.workbookCol;
   const rows = [], model = [];
   for (const k of formulas.keys()) {
@@ -157,7 +167,7 @@ export function coverage(formulas, layout = DEFAULT_LAYOUT) {
   for (const v of cols.values()) v.sort((a, b) => a - b);
   const seen = new Set(), queue = [];
   const visit = (formula, sheet) => {
-    for (const area of references(formula, sheet)) {
+    for (const area of references(formula, sheet, names)) {
       for (const c of bySheetCols.get(area.sheet) ?? []) {
         if (c < area.col1 || c > area.col2) continue;
         const rs = cols.get(`${area.sheet}\t${c}`), letters = columnLetters(c);
@@ -189,4 +199,56 @@ export function shiftFormula(formula, dRow, dCol) {
       dc + (dc ? letters : columnLetters(columnNumber(letters) + dCol)) + dr + (row === "" ? "" : dr ? row : String(Number(row) + dRow)));
     return (name != null ? `${name}!` : "") + move(a) + (b != null ? `:${move(b)}` : "");
   }))).join("");
+}
+
+// ---- two versions of a workbook (excel_twin.diff) -----------------------------------------------------------
+export const DIFF_KINDS = ["pasted", "overwritten", "cleared", "changed", "added", "inputs"];
+export const LOST = ["pasted", "overwritten", "cleared"];
+
+// A book from readBook -> Map key -> { formula, value, shown }, as diff.read gives it.
+export function cellsOf(book) {
+  const out = new Map();
+  for (const [k, f] of book.formulas) out.set(k, { formula: f, value: null, shown: book.values.get(k) ?? null });
+  for (const [k, v] of book.values) if (!book.formulas.has(k)) out.set(k, { formula: null, value: v, shown: null });
+  return out;
+}
+
+function sameValue(a, b) {
+  if (typeof a === "boolean" || typeof b === "boolean") return a === b;
+  if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) <= Math.max(1e-12 * Math.max(Math.abs(a), Math.abs(b)), 1e-12);
+  return a === b;
+}
+
+function diffKind(a, b) {
+  if (a && a.formula != null) {
+    if (!b) return "cleared";
+    if (b.formula == null) return a.shown != null && sameValue(a.shown, b.value) ? "pasted" : "overwritten";
+    return a.formula !== b.formula ? "changed" : null;
+  }
+  if (b && b.formula != null) return "added";
+  if (!a || !b) return "inputs";
+  return sameValue(a.value, b.value) ? null : "inputs";
+}
+
+// old, now: books from readBook. Returns { changes: [{ kind, sheet, cell, before, after }], sheetsAdded,
+// sheetsRemoved, counts, lost, ok }, changes in sheet, row, column order.
+export function diffBooks(old, now) {
+  const a = cellsOf(old), b = cellsOf(now);
+  const sheetsOf = (m) => new Set([...m.keys()].map((k) => split(k)[0]));
+  const sa = sheetsOf(a), sb = sheetsOf(b);
+  const sheetsAdded = [...sb].filter((s) => !sa.has(s)).sort(), sheetsRemoved = [...sa].filter((s) => !sb.has(s)).sort();
+  const text = (c) => (c == null ? "(empty)" : c.formula != null ? c.formula : typeof c.value === "string" ? `'${c.value}'` : String(c.value));
+  const order = (k) => { const [s, ref] = split(k); const m = /^([A-Z]+)(\d+)$/.exec(ref); return [s, Number(m[2]), columnNumber(m[1])]; };
+  const keys = [...new Set([...a.keys(), ...b.keys()])].map((k) => [k, order(k)])
+    .sort((x, y) => (x[1][0] < y[1][0] ? -1 : x[1][0] > y[1][0] ? 1 : x[1][1] - y[1][1] || x[1][2] - y[1][2]));
+  const changes = [];
+  for (const [k] of keys) {
+    const [sheet, cell] = split(k);
+    if (sheetsAdded.includes(sheet) || sheetsRemoved.includes(sheet)) continue;
+    const kind = diffKind(a.get(k), b.get(k));
+    if (kind) changes.push({ kind, sheet, cell, before: text(a.get(k)), after: text(b.get(k)) });
+  }
+  const counts = Object.fromEntries(DIFF_KINDS.map((x) => [x, changes.filter((c) => c.kind === x).length]));
+  const lost = changes.filter((c) => LOST.includes(c.kind));
+  return { changes, sheetsAdded, sheetsRemoved, counts, lost, ok: lost.length === 0 };
 }

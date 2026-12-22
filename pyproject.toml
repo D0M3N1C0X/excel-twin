@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "excel-twin"
-version = "0.3.0"
+version = "0.4.0"
 description = "Prove that a spreadsheet's live formulas reproduce a Python model: reconciliation checks, LibreOffice recalculation, Excel-exact evaluation in Python, byte-stable .xlsx files."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -28,7 +28,7 @@ dependencies = ["openpyxl>=3.1"]
 
 [project.optional-dependencies]
 formulas = ["formulas>=1.2"]
-test = ["pytest>=8", "pytest-cov>=7", "formulas>=1.2"]
+test = ["pytest>=8", "pytest-cov>=7", "formulas>=1.2", "pandas>=2.2"]
 lint = ["ruff==0.16.10", "mypy==2.4.0", "types-openpyxl"]
 
 [project.scripts]

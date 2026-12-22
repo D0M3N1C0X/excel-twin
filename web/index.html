@@ -10,6 +10,8 @@
   .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; background: var(--line-soft); border-radius: 14px; padding: 4px; margin-bottom: 22px; }
   .seg button { font: 600 15px var(--font); border: 0; background: transparent; color: var(--ink-2); min-height: 40px;
     padding: 0 16px; border-radius: 10px; cursor: pointer; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .two { grid-template-columns: 1fr; } }
   .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
   [hidden] { display: none !important; }
   .note { color: var(--muted); font-size: 14px; }
@@ -88,6 +90,7 @@
 
   <div class="seg" role="group" aria-label="View" id="tabs">
     <button type="button" data-tab="check" aria-pressed="true" data-i18n="tabCheck">Check a workbook</button>
+    <button type="button" data-tab="compare" aria-pressed="false" data-i18n="tabCompare">Compare two versions</button>
     <button type="button" data-tab="study" aria-pressed="false" data-i18n="tabStudy">What a check catches</button>
     <button type="button" data-tab="round" aria-pressed="false" data-i18n="tabRound">Excel's rounding</button>
   </div>
@@ -141,7 +144,7 @@ rec.write(wb); wb.save("model.xlsx")</code></pre>
         <h2 data-i18n="covTitle">Which formulas the checks reach</h2>
         <p class="s-sub" id="cov-sub"></p>
         <div class="bars" id="bars"></div>
-        <p class="note" data-i18n="covNote">A formula is reached when at least one checked figure depends on it, directly or through other formulas. A range counts every formula inside it, so the share is an upper bound. INDIRECT, OFFSET and named ranges are not followed.</p>
+        <p class="note" data-i18n="covNote">A formula is reached when at least one checked figure depends on it, directly or through other formulas. A range counts every formula inside it, so the share is an upper bound. Named ranges are followed; INDIRECT and OFFSET are not.</p>
       </div>
 
       <div class="s-card" id="rows-card">
@@ -173,7 +176,44 @@ rec.write(wb); wb.save("model.xlsx")</code></pre>
     </div>
   </section>
 
-  <!-- 2 · the study -->
+  <!-- 2 · two versions -->
+  <section class="panel" id="p-compare" hidden>
+    <div class="s-card">
+      <h2><span class="s-step">1</span><span data-i18n="cmpTitle">Open the earlier and the current version</span></h2>
+      <p class="s-sub" data-i18n="cmpSub">A value pasted over its formula is right today and wrong at the next refresh, and no check run on one file can see it. Comparing two versions can: every formula that became a fixed value, was overwritten or was deleted is listed.</p>
+      <div class="two">
+        <label class="s-drop" id="drop-old">
+          <input type="file" id="file-old" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+          <strong data-i18n="cmpOld">Earlier version</strong>
+          <span data-i18n="dropSub">.xlsx saved by Excel, LibreOffice or Google Sheets</span>
+        </label>
+        <label class="s-drop" id="drop-new">
+          <input type="file" id="file-new" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+          <strong data-i18n="cmpNew">Current version</strong>
+          <span data-i18n="dropSub">.xlsx saved by Excel, LibreOffice or Google Sheets</span>
+        </label>
+      </div>
+      <div class="or"><button type="button" class="s-btn" id="cmp-example" data-i18n="cmpExample">Open the example: a total pasted as a value</button></div>
+      <div class="s-msg" id="cmp-msg" role="status"></div>
+    </div>
+    <div id="cmp-out" hidden>
+      <div class="verdict" id="cmp-verdict" role="status"></div>
+      <div class="s-kpis" id="cmp-kpis"></div>
+      <div class="s-card" id="cmp-lost-card">
+        <h2 data-i18n="cmpLostTitle">Formulas lost</h2>
+        <div class="s-table-wrap"><table class="s-table" id="cmp-lost"></table></div>
+      </div>
+      <div class="s-card" id="cmp-other-card">
+        <h2 data-i18n="cmpOtherTitle">Other changes</h2>
+        <p class="s-sub" data-i18n="cmpOtherSub">Edited formulas, new formulas and changed inputs are listed, not judged: most are intended.</p>
+        <div class="s-table-wrap"><table class="s-table" id="cmp-other"></table></div>
+        <div class="s-actions"><button type="button" class="s-btn is-small" id="cmp-more" data-i18n="more">Show more</button></div>
+      </div>
+      <p class="note" data-i18n="cmpNote">The same comparison runs from the command line (excel-twin diff old.xlsx new.xlsx, or --git against the last commit) and as a pre-commit hook. On the 540 errors of the study it caught all 88 pasted values.</p>
+    </div>
+  </section>
+
+  <!-- 3 · the study -->
   <section class="panel" id="p-study" hidden>
     <div class="s-card">
       <h2 data-i18n="stTitle">Known errors, planted on purpose</h2>

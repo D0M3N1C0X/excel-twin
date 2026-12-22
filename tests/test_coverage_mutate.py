@@ -167,3 +167,71 @@ def test_coverage_minimum_fails_below(make, tmp_path, capsys):
 def test_a_passing_report_in_markdown(make):
     path, _ = make()
     assert et.check(et.values_from_formulas(path)).markdown("book.xlsx").startswith("### ✅ book.xlsx: all 3 checks")
+
+
+def _named_book(path):
+    from openpyxl import Workbook
+    from openpyxl.workbook.defined_name import DefinedName
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Model"
+    ws["B2"] = "=10*3"
+    ws["B4"] = "=4+4"
+    ws["B3"] = "=Base*2+Local"
+    wb.defined_names["Base"] = DefinedName("Base", attr_text="Model!$B$2")
+    wb.defined_names["Print"] = DefinedName("Print", attr_text="0.25")           # a constant: not a reference
+    ws.defined_names["Local"] = DefinedName("Local", attr_text="Model!$B$4")    # local to Model
+    et.Reconciliation().add("Model!B3", 68).write(wb)
+    wb.save(path)
+    return path
+
+
+def test_defined_names_are_followed(tmp_path):
+    book = _named_book(tmp_path / "named.xlsx")
+    names = cov.names_from_file(book)
+    assert set(names) == {"BASE", "MODEL!LOCAL"}
+    formulas = cov.formulas_from_file(book)
+    assert cov.coverage(formulas).share == pytest.approx(1 / 3)
+    assert cov.coverage(formulas, names=names).share == 1
+    assert cli.main(["coverage", str(book), "--min", "1"]) == 0
+
+
+def test_the_names_fixture_the_browser_reads_is_what_python_builds(tmp_path):
+    from pathlib import Path
+    fixture = Path(__file__).parent / "fixtures" / "named.xlsx"
+    built = _named_book(tmp_path / "named.xlsx")
+    assert cov.formulas_from_file(fixture) == cov.formulas_from_file(built)
+    assert cov.names_from_file(fixture) == cov.names_from_file(built)
+
+
+def test_a_name_is_not_a_function_a_sheet_or_a_string():
+    names = {"RATE": [cov.Area("S", 2, 1, 2, 1)]}
+    assert cov.references('=RATE(1,2,3)+Rate!A1+"Rate"', "S", names) == [cov.Area("RATE", 1, 1, 1, 1)]
+    assert len(cov.references("=rate*2", "S", names)) == 1
+
+
+def test_a_dataframe_is_reconciled_where_to_excel_wrote_it(tmp_path):
+    pd = pytest.importorskip("pandas")
+    frame = pd.DataFrame({"Headcount": [12, 30], "Cost": [1.5e5, float("nan")]}, index=["Sales", "Ops"])
+    path = tmp_path / "frame.xlsx"
+    with pd.ExcelWriter(path, engine="openpyxl") as writer:
+        frame.to_excel(writer, sheet_name="Summary", startrow=2, startcol=1)
+        rec = et.Reconciliation().add_frame(frame, "Summary!B3")
+        rec.write(writer.book)
+    assert [(r.ref, r.value, r.item) for r in rec.rows] == [
+        ("Summary!C4", 12, "Sales · Headcount"), ("Summary!D4", 150000.0, "Sales · Cost"),
+        ("Summary!C5", 30, "Ops · Headcount")]                        # NaN leaves the cell empty: skipped
+    assert type(rec.rows[0].value) is int                              # NumPy scalars become Python values
+    report = et.check(et.values_from_formulas(path))
+    assert report.ok and report.checks == 3
+
+
+def test_add_frame_refusals():
+    pd = pytest.importorskip("pandas")
+    with pytest.raises(ValueError):
+        et.Reconciliation().add_frame(pd.DataFrame({"a": [1]}), "B3")
+    with pytest.raises(TypeError):
+        et.Reconciliation().add_frame([1, 2], "S!A1")
+    wide = pd.DataFrame([[1]], columns=pd.MultiIndex.from_tuples([("a", "b")]))
+    with pytest.raises(ValueError):
+        et.Reconciliation().add_frame(wide, "S!A1")

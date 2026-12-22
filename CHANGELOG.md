@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.0 — 2026-12-22
+
+- `excel-twin diff OLD NEW` and `excel-twin diff BOOK ... --git [REF]`: what changed between two versions of a
+  workbook, cell by cell (`excel_twin.diff`). It fails when a formula was lost: a value pasted over it (named as such
+  when the constant equals the result the formula last showed), a typed value or a deletion. Edited formulas and
+  changed inputs are reported, not failed. `--summary` writes Markdown, `--all` lists every change.
+- `Reconciliation.add_frame(frame, "Summary!B3")`: one row per cell of a pandas DataFrame written by `to_excel`
+  at that corner (NaN skipped, NumPy scalars converted); `add` also accepts NumPy scalars. pandas stays optional.
+- `coverage` follows defined names (`=Base*2`, names local to a sheet too), in Python and in the browser
+  (`names_from_file`, `coverage(..., names=...)`); `excel-twin coverage` reads them from the file.
+- A pre-commit hook, `excel-twin-diff`, refuses a commit in which a workbook lost a formula.
+- Demo: a "Compare two versions" tab runs the same comparison in the page (`diffBooks` in `web/engine.js`, checked
+  in CI against Python on `tests/fixtures/example_v2.xlsx`), with an example payroll whose total was pasted as a value.
+- The study measures the comparison on the same 540 planted errors (`study/diff_run.py`): it fails all 88 pasted
+  values, none of the 452 edited formulas, and names the changed cell in all 540 copies.
+
 ## 0.3.0 — 2026-12-22
 
 - `Reconciliation` (`excel_twin.write`): build the sheet from Python, one `add("Sheet!B3", value)` per figure; it

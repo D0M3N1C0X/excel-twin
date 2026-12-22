@@ -2,7 +2,7 @@ import { createI18n } from "./design/i18n.js";
 import { writeXlsx } from "./design/xlsx.js";
 import { download } from "./design/table.js";
 import { readBook } from "./book.js";
-import { check, coverage, detectLayout, DEFAULT_LAYOUT, excelRound, naiveRound, split } from "./engine.js";
+import { check, coverage, detectLayout, DEFAULT_LAYOUT, diffBooks, excelRound, LOST, naiveRound, split } from "./engine.js";
 
 const dict = {
   en: {
@@ -11,6 +11,18 @@ const dict = {
     lead: "Open an Excel model that carries a Reconciliation sheet. Every figure is checked against the value Python computed, every cell is scanned for formula errors, and you see which formulas no check ever reaches.",
     privacy: "The workbook is read in this page and never uploaded. Nothing is kept after you close it except the language.",
     tabCheck: "Check a workbook", tabStudy: "What a check catches", tabRound: "Excel's rounding",
+    tabCompare: "Compare two versions",
+    cmpTitle: "Open the earlier and the current version",
+    cmpSub: "A value pasted over its formula is right today and wrong at the next refresh, and no check run on one file can see it. Comparing two versions can: every formula that became a fixed value, was overwritten or was deleted is listed.",
+    cmpOld: "Earlier version", cmpNew: "Current version", cmpExample: "Open the example: a total pasted as a value",
+    cmpWaiting: "Now open the other version.", cmpLostTitle: "Formulas lost", cmpOtherTitle: "Other changes",
+    cmpOtherSub: "Edited formulas, new formulas and changed inputs are listed, not judged: most are intended.",
+    cmpNote: "The same comparison runs from the command line (excel-twin diff old.xlsx new.xlsx, or --git against the last commit) and as a pre-commit hook. On the 540 errors of the study it caught all 88 pasted values.",
+    cmpOkTitle: "No formula lost", cmpOkSub: "{c} formulas edited, {a} added, {i} inputs changed.",
+    cmpBadTitle: "{n} formulas lost", cmpBadTitle1: "One formula lost", cmpBadSub: "A formula became a fixed value, was typed over or was deleted: these cells will not follow the next refresh.",
+    cmpSame: "The two versions hold the same formulas and values.", cmpSheets: "Sheets added: {a}. Sheets removed: {r}.",
+    d_pasted: "Pasted as a value", d_overwritten: "Typed over", d_cleared: "Deleted", d_changed: "Formula edited",
+    d_added: "Formula added", d_inputs: "Input changed", hCell: "Cell", hWhat: "What happened", hBefore: "Before", hAfter: "After",
     openTitle: "Open a workbook",
     openSub: "An .xlsx with a Reconciliation sheet: one row per figure, the Python value in column D, a live formula in E, a match column in G.",
     dropTitle: "Choose a workbook or drop it here", dropSub: ".xlsx saved by Excel, LibreOffice or Google Sheets",
@@ -38,7 +50,7 @@ const dict = {
     kChecks: "Checks", kBad: "Do not match", kErr: "Formula errors", kReach: "Formulas reached",
     covTitle: "Which formulas the checks reach",
     covSub: "{c} of {n} formulas outside the Reconciliation sheet feed at least one checked figure.",
-    covNote: "A formula is reached when at least one checked figure depends on it, directly or through other formulas. A range counts every formula inside it, so the share is an upper bound. INDIRECT, OFFSET and named ranges are not followed.",
+    covNote: "A formula is reached when at least one checked figure depends on it, directly or through other formulas. A range counts every formula inside it, so the share is an upper bound. Named ranges are followed; INDIRECT and OFFSET are not.",
     sheetOf: "{c} of {n}", sheetNone: "none of {n}",
     rowsTitle: "The reconciliation, row by row", fBad: "Not matching", fAll: "All rows", more: "Show more",
     hRow: "Row", hArea: "Area", hItem: "Item", hPython: "Python", hWorkbook: "Workbook", hMatch: "Match",
@@ -81,6 +93,18 @@ const dict = {
     lead: "Apri un modello Excel che ha un foglio di riconciliazione. Ogni cifra viene confrontata col valore calcolato da Python, ogni cella viene controllata per errori di formula, e vedi quali formule nessun controllo raggiunge mai.",
     privacy: "Il workbook viene letto in questa pagina e non viene mai caricato. Alla chiusura non resta nulla, tranne la lingua.",
     tabCheck: "Controlla un workbook", tabStudy: "Cosa vede un controllo", tabRound: "L'arrotondamento di Excel",
+    tabCompare: "Confronta due versioni",
+    cmpTitle: "Apri la versione precedente e quella attuale",
+    cmpSub: "Un valore incollato sopra la sua formula è giusto oggi e sbagliato al prossimo aggiornamento, e nessun controllo su un solo file lo vede. Il confronto tra due versioni sì: elenca ogni formula diventata un valore fisso, sovrascritta o cancellata.",
+    cmpOld: "Versione precedente", cmpNew: "Versione attuale", cmpExample: "Apri l'esempio: un totale incollato come valore",
+    cmpWaiting: "Ora apri l'altra versione.", cmpLostTitle: "Formule perse", cmpOtherTitle: "Altre modifiche",
+    cmpOtherSub: "Formule modificate, formule nuove e dati di input cambiati sono elencati, non giudicati: di solito sono voluti.",
+    cmpNote: "Lo stesso confronto si fa da riga di comando (excel-twin diff vecchio.xlsx nuovo.xlsx, oppure --git rispetto all'ultimo commit) e come hook di pre-commit. Sui 540 errori dello studio ha preso tutti gli 88 valori incollati.",
+    cmpOkTitle: "Nessuna formula persa", cmpOkSub: "{c} formule modificate, {a} aggiunte, {i} input cambiati.",
+    cmpBadTitle: "{n} formule perse", cmpBadTitle1: "Una formula persa", cmpBadSub: "Una formula è diventata un valore fisso, è stata sovrascritta o cancellata: queste celle non seguiranno il prossimo aggiornamento.",
+    cmpSame: "Le due versioni hanno le stesse formule e gli stessi valori.", cmpSheets: "Fogli aggiunti: {a}. Fogli tolti: {r}.",
+    d_pasted: "Incollata come valore", d_overwritten: "Sovrascritta", d_cleared: "Cancellata", d_changed: "Formula modificata",
+    d_added: "Formula aggiunta", d_inputs: "Input cambiato", hCell: "Cella", hWhat: "Cosa è successo", hBefore: "Prima", hAfter: "Dopo",
     openTitle: "Apri un workbook",
     openSub: "Un .xlsx con un foglio di riconciliazione: una riga per cifra, il valore Python in colonna D, una formula viva in E, una colonna di confronto in G.",
     dropTitle: "Scegli un workbook o trascinalo qui", dropSub: ".xlsx salvato da Excel, LibreOffice o Google Fogli",
@@ -108,7 +132,7 @@ const dict = {
     kChecks: "Controlli", kBad: "Non tornano", kErr: "Errori di formula", kReach: "Formule raggiunte",
     covTitle: "Quali formule raggiungono i controlli",
     covSub: "{c} formule su {n} fuori dal foglio di riconciliazione alimentano almeno una cifra controllata.",
-    covNote: "Una formula è raggiunta quando almeno una cifra controllata dipende da lei, direttamente o attraverso altre formule. Un intervallo conta tutte le formule che contiene, quindi la quota è un limite superiore. INDIRETTO, SCARTO e i nomi non vengono seguiti.",
+    covNote: "Una formula è raggiunta quando almeno una cifra controllata dipende da lei, direttamente o attraverso altre formule. Un intervallo conta tutte le formule che contiene, quindi la quota è un limite superiore. I nomi definiti vengono seguiti; INDIRETTO e SCARTO no.",
     sheetOf: "{c} su {n}", sheetNone: "nessuna su {n}",
     rowsTitle: "La riconciliazione, riga per riga", fBad: "Che non tornano", fAll: "Tutte le righe", more: "Mostra altre",
     hRow: "Riga", hArea: "Area", hItem: "Voce", hPython: "Python", hWorkbook: "Workbook", hMatch: "Uguale",
@@ -157,7 +181,7 @@ let study = null, book = null, result = null, showRows = PAGE, showUn = PAGE, sh
 // ---- tabs --------------------------------------------------------------------------------------------
 function tab(name) {
   document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tab === name)));
-  for (const p of ["check", "study", "round"]) $(`p-${p}`).hidden = p !== name;
+  for (const p of ["check", "compare", "study", "round"]) $(`p-${p}`).hidden = p !== name;
   try { history.replaceState(null, "", name === "check" ? location.pathname + location.search : `#${name}`); } catch { /* file:// */ }
 }
 document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => tab(b.dataset.tab)));
@@ -209,7 +233,7 @@ function run() {
   }
   const rec = layout.sheet.toUpperCase();
   const r = check(book.data.values, layout);
-  const c = coverage(book.data.formulas, layout);
+  const c = coverage(book.data.formulas, layout, book.data.names);
   const uncovered = [...book.data.formulas.keys()].filter((k) => !k.startsWith(`${rec}\t`) && !c.covered.has(k));
   result = { layout, r, c, uncovered };
   showRows = PAGE; showUn = PAGE;
@@ -338,6 +362,65 @@ $("open-example").addEventListener("click", async () => {
   } catch (err) { message(t("exampleMissing", { err: err.message }), "error"); }
 });
 
+// ---- two versions -------------------------------------------------------------------------------------
+const versions = { old: null, new: null };
+let showOther = 25;
+function cmpMessage(text, kind = "info") { const m = $("cmp-msg"); m.textContent = text; m.className = `s-msg is-shown is-${kind}`; }
+async function openVersion(which, name, buffer) {
+  try { versions[which] = { name, data: await readBook(buffer) }; }
+  catch (err) { versions[which] = null; cmpMessage(t("notXlsx", { err: err.message }), "error"); return; }
+  const drop = $(`drop-${which}`);
+  drop.classList.add("is-done");
+  drop.querySelector("span").innerHTML = `<span class="file">${esc(name)}</span>`;
+  showOther = 25;
+  renderCompare();
+}
+function renderCompare() {
+  if (!versions.old || !versions.new) { $("cmp-out").hidden = true; if (versions.old || versions.new) cmpMessage(t("cmpWaiting")); return; }
+  $("cmp-msg").className = "s-msg";
+  const d = diffBooks(versions.old.data, versions.new.data);
+  const names = new Map([...versions.old.data.sheetNames, ...versions.new.data.sheetNames].map((n) => [n.toUpperCase(), n]));
+  const where = (c) => `${names.get(c.sheet) ?? c.sheet}!${c.cell}`;
+  $("cmp-out").hidden = false;
+  const icon = d.ok ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 7v6M12 16.5v.5"/></svg>';
+  let sub = d.ok ? (d.changes.length ? t("cmpOkSub", { c: i18n.number(d.counts.changed), a: i18n.number(d.counts.added), i: i18n.number(d.counts.inputs) }) : t("cmpSame"))
+    : t("cmpBadSub");
+  if (d.sheetsAdded.length || d.sheetsRemoved.length) {
+    sub += " " + t("cmpSheets", { a: d.sheetsAdded.map((s) => names.get(s) ?? s).join(", ") || "–", r: d.sheetsRemoved.map((s) => names.get(s) ?? s).join(", ") || "–" });
+  }
+  $("cmp-verdict").className = `verdict ${d.ok ? "is-good" : "is-bad"}`;
+  $("cmp-verdict").innerHTML = `${icon}<div><strong>${esc(d.ok ? t("cmpOkTitle") : d.lost.length === 1 ? t("cmpBadTitle1") : t("cmpBadTitle", { n: i18n.number(d.lost.length) }))}</strong><span>${esc(sub)}</span></div>`;
+  $("cmp-kpis").innerHTML = ["pasted", "overwritten", "cleared", "changed", "added", "inputs"].map((k) =>
+    `<div class="s-kpi ${LOST.includes(k) && d.counts[k] ? "is-bad" : ""}"><div class="k">${esc(t(`d_${k}`))}</div><div class="v">${esc(i18n.number(d.counts[k]))}</div></div>`).join("");
+  const table = (rows) => `<thead><tr><th class="l">${t("hCell")}</th><th class="l">${t("hWhat")}</th><th class="l">${t("hBefore")}</th><th class="l">${t("hAfter")}</th></tr></thead><tbody>`
+    + rows.map((c) => `<tr><td class="l mono">${esc(where(c))}</td><td class="l">${LOST.includes(c.kind) ? `<span class="s-pill is-high">${esc(t(`d_${c.kind}`))}</span>` : esc(t(`d_${c.kind}`))}</td>`
+      + `<td class="l mono">${esc(c.before)}</td><td class="l mono">${esc(c.after)}</td></tr>`).join("") + "</tbody>";
+  $("cmp-lost-card").hidden = d.ok;
+  $("cmp-lost").innerHTML = table(d.lost);
+  const other = d.changes.filter((c) => !LOST.includes(c.kind));
+  $("cmp-other-card").hidden = !other.length;
+  $("cmp-other").innerHTML = table(other.slice(0, showOther));
+  $("cmp-more").hidden = other.length <= showOther;
+}
+$("cmp-more").addEventListener("click", () => { showOther += 100; renderCompare(); });
+for (const which of ["old", "new"]) {
+  const drop = $(`drop-${which}`);
+  $(`file-${which}`).addEventListener("change", async (e) => { const f = e.target.files[0]; if (f) await openVersion(which, f.name, await f.arrayBuffer()); });
+  ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("is-over"); }));
+  ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove("is-over")));
+  drop.addEventListener("drop", async (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) await openVersion(which, f.name, await f.arrayBuffer()); });
+}
+$("cmp-example").addEventListener("click", async () => {
+  try {
+    for (const [which, file] of [["old", "payroll.xlsx"], ["new", "payroll_pasted.xlsx"]]) {
+      const res = await fetch(`examples/${file}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      await openVersion(which, file, await res.arrayBuffer());
+    }
+  } catch (err) { cmpMessage(t("exampleMissing", { err: err.message }), "error"); }
+});
+
 // ---- the study ---------------------------------------------------------------------------------------
 function renderStudy() {
   if (!study) return;
@@ -396,10 +479,10 @@ function renderRound() {
 
 // ---- start -------------------------------------------------------------------------------------------
 i18n.apply();
-i18n.onChange(() => { fillExamples(); render(); renderStudy(); renderRound(); });
+i18n.onChange(() => { fillExamples(); render(); renderCompare(); renderStudy(); renderRound(); });
 renderRound();
 fetch("study.json").then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
   .then((d) => { study = d; fillExamples(); renderStudy(); })
   .catch((err) => { const m = $("st-msg"); m.textContent = t("stLoadErr", { err: err.message }); m.className = "s-msg is-shown is-error"; });
 const start = location.hash.slice(1);
-if (["study", "round"].includes(start)) tab(start);
+if (["compare", "study", "round"].includes(start)) tab(start);

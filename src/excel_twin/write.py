@@ -11,13 +11,20 @@ Write the Reconciliation sheet from Python, next to the model the workbook alrea
     rec.write(wb)                                         # adds the sheet, or replaces it
     wb.save("model.xlsx")
 
+A pandas table written with ``DataFrame.to_excel`` is checked in one line, cell by cell:
+
+    frame.to_excel(writer, sheet_name="Summary", startrow=2, startcol=1)
+    rec.add_frame(frame, "Summary!B3")                    # the cell to_excel started at
+
 Each row holds the Python value as a constant and a live formula pointing at the cell, so the comparison happens in
 the spreadsheet itself: a reviewer who opens the file sees it, and ``excel_twin.check`` reads the result.
 """
+import math
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from .coverage import column_letters, column_number
 from .reconcile import DEFAULT, Layout
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -47,10 +54,40 @@ class Reconciliation:
         """Check that the cell ``ref`` equals ``value``. The item label defaults to the reference."""
         if "!" not in ref:
             raise ValueError(f"name the sheet: {ref!r} should look like 'Sheet!A1'")
+        if hasattr(value, "item") and callable(value.item):
+            value = value.item()                          # a NumPy scalar, as pandas hands them out
         if not isinstance(value, (int, float, str, bool)) and value is not None:
             raise TypeError(f"{ref}: {type(value).__name__} is not a value a cell can hold")
         sheet = ref.rsplit("!", 1)[0].strip("'").replace("''", "'")
         self.rows.append(Row(ref, value, item or ref, area or sheet))
+        return self
+
+    def add_frame(self, frame: object, at: str, *, index: bool = True, header: bool = True,
+                  area: str | None = None) -> "Reconciliation":
+        """Check every value of a pandas DataFrame written to the workbook with its top-left cell at ``at``, as
+        ``DataFrame.to_excel(startrow=..., startcol=...)`` lays it out: with ``header``, one row of column names
+        first; with ``index``, the row labels in the first column. Each row is labelled "row label · column". Empty
+        and NaN cells are skipped, since they leave the workbook cell empty."""
+        sheet, _, corner = at.rpartition("!")
+        letters = corner.lstrip("$").rstrip("0123456789").replace("$", "")
+        digits = corner[len(corner.rstrip("0123456789")):]
+        if not sheet or not letters or not digits:
+            raise ValueError(f"name the top-left cell with its sheet: {at!r} should look like 'Sheet!A1'")
+        rows, cols = getattr(frame, "index", None), getattr(frame, "columns", None)
+        if rows is None or cols is None or not hasattr(frame, "iat"):
+            raise TypeError("add_frame takes a pandas DataFrame")
+        if getattr(rows, "nlevels", 1) > 1 or getattr(cols, "nlevels", 1) > 1:
+            raise ValueError("a MultiIndex is written over several rows or columns: reset it first")
+        r0 = int(digits) + (1 if header else 0)
+        c0 = column_number(letters) + (1 if index else 0)
+        iat = frame.iat
+        for i, label in enumerate(rows):
+            for j, name in enumerate(cols):
+                value = iat[i, j]
+                if value is None or type(value).__name__ in ("NAType", "NaTType") \
+                        or (isinstance(value, float) and math.isnan(value)):
+                    continue
+                self.add(f"{sheet}!{column_letters(c0 + j)}{r0 + i}", value, item=f"{label} · {name}", area=area)
         return self
 
     def extend(self, rows: Iterable[tuple[str, object]]) -> "Reconciliation":

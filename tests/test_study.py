@@ -32,3 +32,8 @@ def test_readme_numbers_come_from_the_results():
                      f"The other {t['none']} changed nothing", f"{N['missed_unreached']} of the {t['missed']} errors",
                      f"{N['missed_display']} of them on a cover", "11,020 figures"):
         assert fragment in readme, fragment
+    x = N["diff"]
+    assert x["pasted_flagged"] == x["pasted"] and x["rest_flagged"] == 0 and x["located"] == x["planted"]
+    for fragment in (f"**all {x['pasted']} pasted values**", f"none of the {x['rest']} edited formulas",
+                     f"including the {x['missed_by_check_located']} errors"):
+        assert fragment in readme, fragment
