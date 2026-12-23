@@ -90,7 +90,7 @@ reconciliation let through ([study](study/REPORT.md#a-second-check-comparing-wit
 ### Try it in one minute
 
 ```bash
-pip install "excel-twin[formulas] @ git+https://github.com/D0M3N1C0X/excel-twin@v0.4.0"
+pip install "excel-twin[formulas] @ git+https://github.com/D0M3N1C0X/excel-twin@v0.4.1"
 excel-twin example payroll.xlsx                    # a small payroll: model, workbook, Reconciliation sheet
 excel-twin check payroll.xlsx --formulas           # 9 of 9 checks match
 excel-twin example broken.xlsx --break             # the same payroll with one formula typed wrong
@@ -143,7 +143,7 @@ excel-twin diff deliverables/*.xlsx --git                # the same, against the
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/D0M3N1C0X/excel-twin
-  rev: v0.4.0
+  rev: v0.4.1
   hooks:
     - id: excel-twin-diff      # refuses a commit in which a workbook lost a formula
 ```
@@ -151,7 +151,7 @@ excel-twin diff deliverables/*.xlsx --git                # the same, against the
 ### On every push, as a GitHub Action
 
 ```yaml
-- uses: D0M3N1C0X/excel-twin@v0.4.0
+- uses: D0M3N1C0X/excel-twin@v0.4.1
   with:
     workbooks: deliverables/*.xlsx
     min-coverage: "0.9"          # optional
@@ -189,12 +189,20 @@ The demo in `web/` runs the same check and coverage in the page (`web/engine.js`
 uploaded); CI replays vectors written by `tests/js_vectors.py` so the two cannot drift. `study/` holds the
 planted-error study: `python study/run.py` (LibreOffice, about an hour) and `python study/report.py`.
 
+Both readers were run on 1,244 .xlsx and .xlsm files from the test suites of six open-source spreadsheet libraries
+(XlsxWriter, calamine, excelize, formulas, pycel, xlcalculator). Where openpyxl can read a file, Python and the page
+find the same formulas and the same values in every one; the shapes that once broke a reader are rebuilt in
+`tests/fixtures/odd/` (by `make.py`, no third-party file copied) and tested in both languages.
+
 ## Limits
 
 - `formulas` is slow on large workbooks: use it on samples locally and LibreOffice on the full file in CI.
 - Dynamic-array functions are not supported by `formulas`; the repositories above avoid them on purpose.
 - A reconciliation checks consistency, not correctness: if the model and the workbook share a wrong assumption, both
   agree and the check passes.
+- Files openpyxl cannot read are refused with the reason and what to do, never read as empty: password-protected
+  workbooks, the old .xls format, Strict Open XML and packages that keep the workbook outside `xl/`. The browser
+  demo reads the last two as they are.
 
 <!-- portfolio-map:start · generated from d0m3n1c0x.github.io/map/portfolio.json by tools/map.py; edit there, not here -->
 ## Part of one system

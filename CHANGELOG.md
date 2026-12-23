@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.4.1 — 2026-12-23
+
+Both readers were run on 1,244 .xlsx and .xlsm files from the test suites of six open-source spreadsheet libraries
+(XlsxWriter, calamine, excelize, formulas, pycel, xlcalculator). Where openpyxl can read a file, Python and the page
+now find the same formulas and the same values in every one. Fixed:
+
+- Python hung on a sheet that declares the whole grid (`A1:XFD1048576`) as its dimension: rows are now read as they
+  are, not padded to the declared size.
+- Python took a text cell that starts with "=" (a typed "=" or "=SUM(1)" stored as text) for a formula.
+- A file openpyxl cannot read gives one line with the reason and what to do, and exit code 2, instead of a traceback
+  or an empty result: password-protected workbooks and the old .xls format, files that are not zip archives, Strict
+  Open XML (which openpyxl reads as empty), packages that keep the workbook outside `xl/`, and damaged files.
+  `excel_twin.UnreadableWorkbook` is the exception behind it.
+- The page reads packages that find the workbook through `_rels/.rels`, part names in any case or with backslashes,
+  a prefix on every element (`<x:c>`) or on the sheet's relationship id, rows and cells without an `r` attribute,
+  ISO date cells, CDATA, CRLF line ends and phonetic runs in strings, and `_x005F_` escapes as openpyxl reads them.
+  It says why a password-protected file cannot be read, in English and in Italian.
+- The page's messages use the singular for one sheet, one formula, one check or one cell.
+- `tests/fixtures/odd/` rebuilds each of these shapes (`make.py`, no third-party file copied); both test suites read
+  them.
+
 ## 0.4.0 — 2026-12-22
 
 - `excel-twin diff OLD NEW` and `excel-twin diff BOOK ... --git [REF]`: what changed between two versions of a

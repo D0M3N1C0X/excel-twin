@@ -25,7 +25,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .coverage import BOOLEAN
+from ._cells import cells, formula, load
 
 KINDS = ("pasted", "overwritten", "cleared", "changed", "added", "inputs")
 #: The kinds that fail ``excel-twin diff``: a formula lost.
@@ -122,26 +122,22 @@ def _md(s: str) -> str:
 
 def read(path: Path) -> Book:
     """Every non-empty cell of a workbook as written, with the saved result of each formula when there is one."""
-    from openpyxl import load_workbook
-    from openpyxl.worksheet.formula import ArrayFormula
     out: Book = {}
-    wb = load_workbook(path, read_only=True)
-    shown = load_workbook(path, read_only=True, data_only=True)
+    wb = load(path, read_only=True)
+    shown = load(path, read_only=True, data_only=True)
     try:
         for ws in wb.worksheets:
-            saved = {c.coordinate: c.value for row in shown[ws.title].iter_rows() for c in row
-                     if c.value is not None and getattr(c, "coordinate", None) is not None}
-            for row in ws.iter_rows():
-                for c in row:
-                    v, ref = c.value, getattr(c, "coordinate", None)
-                    if v is None or ref is None:
-                        continue
-                    if isinstance(v, ArrayFormula):
-                        v = v.text
-                    if isinstance(v, str) and v.startswith("=") and not BOOLEAN.fullmatch(v):
-                        out[(ws.title, ref)] = Cell(formula=v, shown=saved.get(ref))
-                    else:
-                        out[(ws.title, ref)] = Cell(value=v)
+            saved = {c.coordinate: c.value for c in cells(shown[ws.title]) if c.value is not None}
+            for c in cells(ws):
+                if c.value is None:
+                    continue
+                f = formula(c)
+                if f is not None:
+                    out[(ws.title, c.coordinate)] = Cell(formula=f, shown=saved.get(c.coordinate))
+                elif c.data_type == "f" or hasattr(c.value, "text"):
+                    continue                               # an empty formula, as some writers leave: nothing
+                else:
+                    out[(ws.title, c.coordinate)] = Cell(value=c.value)
     finally:
         wb.close()
         shown.close()
