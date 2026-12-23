@@ -50,6 +50,29 @@ def test_kinds_from_cells():
     assert d.sheets_added == ["T"] and d.counts()["cleared"] == 1
 
 
+def test_a_deleted_sheet_loses_its_formulas_and_a_renamed_one_does_not():
+    f = Cell(formula="=S!A1*2", shown=4)
+    old = {("S", "A1"): Cell(value=2), ("Costs", "A1"): Cell(value="Total"), ("Costs", "B1"): f}
+    d = compare(old, {("S", "A1"): Cell(value=2)})
+    assert [(c.kind, c.sheet, c.cell) for c in d.changes] == [("cleared", "Costs", "B1")]
+    assert not d.ok and d.sheets_removed == ["Costs"]
+    renamed = compare(old, {("S", "A1"): Cell(value=2), ("Costs 2027", "A1"): Cell(value="Total"),
+                            ("Costs 2027", "B1"): f})
+    assert renamed.ok and renamed.sheets_added == ["Costs 2027"] and renamed.sheets_removed == ["Costs"]
+    assert compare({**old, ("Notes", "A1"): Cell(value="x")}, old).ok      # a sheet without formulas
+
+
+def test_a_missing_file_or_an_unknown_revision_is_an_error_not_a_pass(tmp_path, capsys):
+    missing = str(tmp_path / "missing.xlsx")
+    for argv in (["diff", str(BOOK), missing], ["diff", missing, str(BOOK)], ["diff", missing, "--git"],
+                 ["check", missing], ["coverage", missing]):
+        assert cli.main(argv) == 2, argv
+        assert "missing.xlsx does not exist" in capsys.readouterr().err
+    outside = tmp_path / "outside.xlsx"
+    shutil.copy(BOOK, outside)
+    assert cli.main(["diff", str(outside), "--git"]) == 2
+
+
 def test_a_formula_never_calculated_cannot_be_called_pasted():
     d = compare({("S", "A1"): Cell(formula="=1+1")}, {("S", "A1"): Cell(value=2)})
     assert d.changes[0].kind == "overwritten"
@@ -79,6 +102,7 @@ def test_cli_compares_with_the_last_commit(tmp_path):
     fresh = tmp_path / "fresh.xlsx"
     shutil.copy(BOOK, fresh)
     assert cli.main(["diff", "--git", "HEAD", str(fresh)]) == 0      # not committed yet: skipped, not failed
+    assert cli.main(["diff", str(book), "--git", "no-such-branch"]) == 2      # a typo must not pass
 
 
 def test_the_two_version_fixture_the_browser_reads():

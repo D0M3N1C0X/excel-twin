@@ -5,11 +5,11 @@ A reconciliation row checks one cell, and through it every formula that cell dep
 reaches are never compared with Python: an error in them passes the check unless it ends in a formula error.
 ``coverage`` follows the references back from every checked cell and reports how many formulas it reached.
 
-References are read from the formula text: cells, ranges, whole columns and other sheets. A range counts every
+References are read from the formula text: cells, ranges, whole columns or rows, and other sheets. A range counts every
 formula inside it as a precedent, even when INDEX or a condition reads only part of it, so the figure is an upper
 bound. Defined names (``Rate``, ``Model!Revenue``) are followed when the workbook's names are passed in
-(``names_from_file``); a name defined through another name is not. INDIRECT and OFFSET are not followed: their
-targets are not in the text.
+(``names_from_file``); a name defined through another name is not. INDIRECT, OFFSET and table
+references (``Sales[Amount]``) are not followed: their targets are not in the text.
 """
 import html
 import re
@@ -30,20 +30,23 @@ Formulas = Mapping[tuple[str, str], str]
 _STRING = re.compile(r'"(?:[^"]|"")*"')
 _CELL = r"\$?[A-Z]{1,3}\$?\d+"
 _COL = r"\$?[A-Z]{1,3}"
+_ROW = r"\$?[0-9]+"
 # A reference, with its sheet when it names one. The look-arounds keep out function names (LOG10() and the
-# exponent of a number (1E-9). The same expression is in web/engine.js.
+# exponent of a number (1E-9). A sheet name with an accent (Qualità!B3) needs no quotes in Excel. The same
+# expression is in web/engine.js.
 REFERENCE = re.compile(
-    r"(?<![A-Za-z0-9_.$'])"
-    r"(?:(?P<sheet>'(?:[^']|'')+'|[A-Za-z_][A-Za-z0-9_.]*)!)?"
-    rf"(?P<a>{_CELL}|{_COL}(?=:))(?::(?P<b>{_CELL}|{_COL}))?"
-    r"(?![A-Za-z0-9_(!])"
+    r"(?<![\w.$'])"
+    r"(?:(?P<sheet>'(?:[^']|'')+'|[^\W\d][\w.]*)!)?"
+    rf"(?P<a>{_CELL}|{_COL}(?=:)|{_ROW}(?=:\$?[0-9]))(?::(?P<b>{_CELL}|{_COL}|{_ROW}))?"
+    r"(?![\w(!])"
 )
 # A defined name: a bare identifier that is not a function call, a sheet prefix or part of a reference. The same
 # expression is in web/engine.js.
-NAME = re.compile(r"(?<![A-Za-z0-9_.$'!\\])([A-Za-z_\\][A-Za-z0-9_.]*)(?![A-Za-z0-9_.(!\[])")
+NAME = re.compile(r"(?<![\w.$'!\\])([^\W\d]\w*(?:\.\w+)*|\\[\w.]*)(?![\w.(!\[])")
 _DEFINED = re.compile(r"<definedName\b([^>]*)>([^<]*)</definedName>")
 _PARTS = re.compile(r"\$?([A-Z]{1,3})\$?(\d*)")
 MAX_ROW = 1_048_576
+MAX_COL = 16_384
 
 
 def column_number(letters: str) -> int:
@@ -61,7 +64,11 @@ def column_letters(n: int) -> str:
     return s
 
 
-def _corner(ref: str, whole: int) -> tuple[int, int]:
+def _corner(ref: str, whole: int, whole_col: int = 1) -> tuple[int, int]:
+    """Column and row of a corner; ``whole`` stands in for the row of a bare column, ``whole_col`` for the column of
+    a bare row."""
+    if ref.lstrip("$").isdigit():
+        return whole_col, int(ref.lstrip("$"))
     m = _PARTS.fullmatch(ref)
     if not m:  # pragma: no cover - the reference pattern only lets valid corners through
         raise ValueError(ref)
@@ -103,7 +110,7 @@ def references(formula: str, sheet: str, names: Names | None = None) -> list[Are
         if ":" not in m.group(0) and not any(ch.isdigit() for ch in a):
             continue                     # a bare column letter is not a reference
         c1, r1 = _corner(a, 1)
-        c2, r2 = _corner(b, MAX_ROW)
+        c2, r2 = _corner(b, MAX_ROW, MAX_COL)
         out.append(Area(target.upper(), min(c1, c2), min(r1, r2), max(c1, c2), max(r1, r2)))
     return out
 

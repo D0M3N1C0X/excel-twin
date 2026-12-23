@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.2 — 2026-12-23
+
+A second reading of the whole package, looking for cases where it said "fine" and should not have. Fixed:
+
+- `diff` passed when a whole sheet of formulas was deleted. Each of its formulas now counts as lost (`cleared`), in
+  Python and in the page; a sheet that was only renamed still passes.
+- `diff` answered "skipped" and exit code 0 when a file did not exist, or when `--git` named a revision git does not
+  know, such as a branch not fetched in CI. Both now stop with the reason and exit code 2. A file with no earlier
+  version is still skipped.
+- The summary cell `Reconciliation` writes said "All N checks match" when a row held a formula error, although `check`
+  failed. It now counts the rows that match.
+- `coverage` read a reference to an accented sheet name without quotes (`=Qualità!B3`) as a cell of the current sheet,
+  and did not follow whole rows (`SUM(3:5)`).
+- A missing file gives one line and exit code 2 in every command, instead of a traceback.
+- The page no longer says two versions are the same when a sheet was added or removed.
+- Build metadata of 0.1.1 (`src/excel_twin.egg-info`) is no longer in the repository.
+
 ## 0.4.1 — 2026-12-23
 
 Both readers were run on 1,244 .xlsx and .xlsm files from the test suites of six open-source spreadsheet libraries

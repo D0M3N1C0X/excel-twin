@@ -8,7 +8,7 @@ and sorts every changed cell:
 
 - ``pasted``: a formula became a constant equal to the value the formula last showed: paste-as-values;
 - ``overwritten``: a formula became a different constant, or one whose earlier value is unknown;
-- ``cleared``: a formula was deleted;
+- ``cleared``: a formula was deleted, alone or with its whole sheet;
 - ``changed``: a formula became another formula;
 - ``added``: a formula where there was none;
 - ``inputs``: a constant became another constant (an assumption changed, which is often the point).
@@ -78,14 +78,15 @@ class Diff:
 
     def shifted_sheets(self) -> list[str]:
         """Sheets where so many formulas changed that rows or columns were probably inserted or deleted."""
-        n = Counter(c.sheet for c in self.changes if c.kind in ("changed", *LOST))
+        n = Counter(c.sheet for c in self.changes
+                    if c.kind in ("changed", *LOST) and c.sheet not in self.sheets_removed)
         return sorted(s for s, k in n.items() if k >= _MANY)
 
     def print(self, limit: int = 20) -> None:
         for s in self.sheets_added:
             print(f"sheet added: {s}")
         for s in self.sheets_removed:
-            print(f"::error::sheet removed: {s}")
+            print(f"sheet removed: {s}")
         counts = self.counts()
         print("changes: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
         for kind, label in (("pasted", "formula replaced by its own value (pasted as values)"),
@@ -158,17 +159,28 @@ def _text(c: Cell | None) -> str:
     return c.formula if c.formula is not None else repr(c.value)
 
 
+def _formulas(book: Book, sheet: str) -> dict[str, str]:
+    return {ref: c.formula for (s, ref), c in book.items() if s == sheet and c.formula is not None}
+
+
 def compare(old: Book, new: Book) -> Diff:
+    """The changes between two books read by ``read``. A deleted sheet loses its formulas, one ``cleared`` each,
+    unless a sheet that was added holds all of them in the same cells: then it was renamed."""
     d = Diff()
     sheets_old = {s for s, _ in old}
     sheets_new = {s for s, _ in new}
     d.sheets_added = sorted(sheets_new - sheets_old)
     d.sheets_removed = sorted(sheets_old - sheets_new)
+    gone = {s: _formulas(old, s) for s in d.sheets_removed}
+    arrived = [_formulas(new, s) for s in d.sheets_added]
+    renamed = {s for s, f in gone.items() if any(f.items() <= a.items() for a in arrived)}
     for key in sorted(set(old) | set(new), key=_order):
         sheet, ref = key
-        if sheet in d.sheets_removed or sheet in d.sheets_added:
-            continue
         a, b = old.get(key), new.get(key)
+        if sheet in d.sheets_added or sheet in renamed:
+            continue
+        if sheet in gone and (a is None or a.formula is None):
+            continue                                       # of a deleted sheet, only its formulas are a loss
         if a == b:
             continue
         kind = _kind(a, b)
@@ -203,15 +215,29 @@ def diff(old: Path, new: Path) -> Diff:
     return compare(read(old), read(new))
 
 
+class NotInRevision(FileNotFoundError):
+    """The workbook has no earlier version at that revision: it is new."""
+
+
 def diff_against_git(path: Path, ref: str = "HEAD") -> Diff:
-    """Compare a workbook with its version at a git revision (``HEAD`` by default: the last commit)."""
+    """Compare a workbook with its version at a git revision (``HEAD`` by default: the last commit). Raises
+    ``NotInRevision`` for a new file, ``ValueError`` for a revision git does not know."""
     path = Path(path)
-    top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=path.resolve().parent,
-                         capture_output=True, text=True, check=True).stdout.strip()
+    if not path.is_file():
+        raise FileNotFoundError(f"{path} does not exist")
+    where = path.resolve().parent
+    found = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=where, capture_output=True, text=True)
+    if found.returncode != 0:
+        raise ValueError(f"{path} is not in a git repository")
+    top = found.stdout.strip()
+    known = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"], cwd=top,
+                           capture_output=True)
+    if known.returncode != 0 and ref != "HEAD":             # HEAD is unknown only before the first commit
+        raise ValueError(f"git does not know the revision {ref!r}: nothing was compared (in CI, fetch it first)")
     rel = path.resolve().relative_to(Path(top).resolve()).as_posix()
     shown = subprocess.run(["git", "show", f"{ref}:{rel}"], cwd=top, capture_output=True)
     if shown.returncode != 0:
-        raise FileNotFoundError(f"{rel} is not in {ref}")
+        raise NotInRevision(f"{rel} is not in {ref}")
     blob = shown.stdout
     with tempfile.TemporaryDirectory(prefix="excel-twin-") as tmp:
         before = Path(tmp) / path.name

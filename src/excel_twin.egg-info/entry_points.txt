@@ -1,2 +1,0 @@
-[console_scripts]
-excel-twin = excel_twin.cli:main

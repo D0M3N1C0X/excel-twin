@@ -120,9 +120,10 @@ class Reconciliation:
         ws["A1"], ws["A2"] = self.title, self.note
         ws["A1"].font = Font(bold=True, size=14)
         ws["A2"].font = Font(color="6E6E73")
-        ws[lay.summary_cell] = (f'=IF(COUNTIF({g}{first}:{g}{last},"{self.no}")=0,"All "&COUNTA({b}{first}:{b}{last})'
-                                f'&" checks match",COUNTIF({g}{first}:{g}{last},"{self.no}")&" of "&'
-                                f'COUNTA({b}{first}:{b}{last})&" checks do not match")')
+        # counted from the matches: a row whose cell holds an error says neither Yes nor No
+        matches, items = f'COUNTIF({g}{first}:{g}{last},"{lay.yes}")', f"COUNTA({b}{first}:{b}{last})"
+        ws[lay.summary_cell] = (f'=IF({matches}={items},"All "&{items}&" checks match",'
+                                f'{items}-{matches}&" of "&{items}&" checks do not match")')
         ws[lay.summary_cell].font = Font(bold=True, size=12)
         heads = {lay.area_col: "Area", lay.item_col: "Item", lay.python_col: "Python value",
                  lay.workbook_col: "Workbook value", "F": "Difference", lay.match_col: "Match"}

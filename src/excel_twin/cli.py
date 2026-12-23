@@ -22,6 +22,9 @@ def main(argv: list[str] | None = None) -> int:
     except UnreadableWorkbook as e:
         print(f"excel-twin: {e}", file=sys.stderr)
         return 2
+    except FileNotFoundError as e:
+        print(f"excel-twin: {f'{e.filename} does not exist' if e.filename else e}", file=sys.stderr)
+        return 2
 
 
 def _main(argv: list[str] | None = None) -> int:
@@ -105,9 +108,12 @@ def _main(argv: list[str] | None = None) -> int:
         for name, old, new in pairs:
             try:
                 result = diff.diff(old, new) if old is not None else diff.diff_against_git(new, a.git)
-            except FileNotFoundError as e:
+            except diff.NotInRevision as e:
                 print(f"skipped: {e} (a new file has no earlier version)")
                 continue
+            except ValueError as e:
+                print(f"excel-twin: {e}", file=sys.stderr)
+                return 2
             print(f"## {name}")
             result.print()
             if a.all:
