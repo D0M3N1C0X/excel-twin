@@ -73,6 +73,26 @@ A reconciliation looks at one version of the workbook. `excel-twin diff` compare
 
 The two checks answer different questions. The reconciliation asks whether the workbook agrees with the model today; the comparison asks what changed since the last version, and refuses a formula that turned into a number.
 
+### A third check: the workbook on its own
+
+`excel-twin lint` needs neither a Reconciliation sheet nor an earlier version: it reads every formula with its neighbours and flags a cell that breaks the pattern of its block (a formula that differs from the copies above and below it, a number between copies of one formula, a total that stops a row or two short) and every formula error. The same errors were planted again and each copy linted (`study/lint_run.py`); an error counts as flagged when the copy has a likely mistake at that cell that the baseline does not have.
+
+- **It flagged 322 of the 540 planted errors (60%)**, with no setup at all.
+- **209 of them were not caught by the reconciliation**, most because they change no value today, and 25 of the 41 errors that did change a value and got through. With the reconciliation, 411 of the 540 planted errors are seen by one check or the other.
+- **The eleven workbooks themselves, which reconcile, gave 0 likely mistakes** in 445,076 formulas: the rules leave alone the first and last cell of a block, subtotals, ratios under the figures they compare, and formulas copied across rather than down.
+
+| Kind of error | Planted | Flagged by lint | Share |
+|---|---:|---:|---:|
+| Range one row short | 88 | 41 | 47% |
+| Reference one row off | 88 | 51 | 58% |
+| Wrong operator | 88 | 55 | 62% |
+| Constant off by 10% | 80 | 49 | 61% |
+| Boundary included or not | 87 | 70 | 80% |
+| ROUND lost | 21 | 16 | 76% |
+| Value pasted over formula | 88 | 40 | 45% |
+
+Lint is blind to an error copied down a whole column, and to a cell that is not part of a block. It points at cells that look wrong; whether they are wrong stays with the person who reads them.
+
 ### By workbook
 
 | Workbook | Checks | Formulas | Reached | Planted | Changed a value | Caught | Got through |
@@ -180,5 +200,6 @@ The figures a reader sees first should be among those checked. A reconciliation 
 pip install -e ".[test]"         # and LibreOffice on PATH
 python study/run.py              # about an hour on four cores; writes study/results/
 python study/diff_run.py         # a few minutes; the same errors seen by excel-twin diff
+python study/lint_run.py         # a few minutes; the same errors seen by excel-twin lint
 python study/report.py           # writes this file and web/study.json
 ```

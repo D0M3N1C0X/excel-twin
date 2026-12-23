@@ -13,18 +13,21 @@ match while no cell holds a formula error.
     write         write the Reconciliation sheet from Python
     coverage      which formulas the Reconciliation sheet reaches, and which it never compares
     diff          what changed between two versions; above all, formulas that became fixed values
+    lint          mistakes any workbook shows by itself: a formula that breaks its block, a number pasted over formulas
     mutate        plant one known error in a copy, to measure what the check can see
 """
-from . import coverage, diff, mutate
+from . import coverage, diff, lint, mutate
 from ._cells import UnreadableWorkbook
 from .coverage import Coverage, formulas_from_file
 from .determinism import differences, normalise, same_content
 from .diff import Diff
 from .evaluate import excel_round, values_from_formulas, values_from_saved
+from .lint import Lint
 from .reconcile import ERRORS, Layout, Report, Values, check, count_checks, labelled_rows
 from .write import Reconciliation
 
-__all__ = ["ERRORS", "Coverage", "Diff", "Layout", "Reconciliation", "Report", "Values", "check", "count_checks",
-           "coverage", "diff", "differences", "excel_round", "formulas_from_file", "labelled_rows", "mutate",
+__all__ = ["ERRORS", "Coverage", "Diff", "Layout", "Lint", "Reconciliation", "Report", "Values", "check",
+           "count_checks", "coverage", "diff", "differences", "excel_round", "formulas_from_file", "labelled_rows",
+           "lint", "mutate",
            "normalise", "same_content", "UnreadableWorkbook", "values_from_formulas", "values_from_saved"]
-__version__ = "0.4.2"
+__version__ = "0.5.0"

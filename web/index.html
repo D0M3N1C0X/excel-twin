@@ -66,6 +66,21 @@
   }
   .callout { border-left: 4px solid var(--accent); background: var(--accent-wash); border-radius: var(--radius-s); padding: 14px 16px; margin: 0 0 16px; }
   .callout.is-warn { border-color: var(--warn); background: var(--warn-wash); }
+  .notes { margin-top: 14px; }
+  .notes summary { cursor: pointer; color: var(--ink-2); font-size: 15px; }
+  .notes[open] summary { margin-bottom: 8px; }
+  .s-table td.f { font-family: var(--mono); font-size: 13px; word-break: break-all; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .tag.is-bad { background: var(--bad-wash); color: var(--bad); }
+  .tag.is-warn { background: var(--warn-wash); color: var(--warn); }
+  .map-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .map-head h2 { margin: 0; }
+  .map-wrap { position: relative; overflow: auto; max-height: 560px; border: 1px solid var(--line-soft); border-radius: var(--radius-s); background: var(--surface); }
+  #map { display: block; image-rendering: pixelated; cursor: crosshair; }
+  .map-tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 13px; padding: 4px 8px; border-radius: 6px; max-width: 360px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 14px; color: var(--ink-2); }
+  .legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+  tr.is-hit td { background: var(--accent-wash); }
 </style>
 </head>
 <body>
@@ -127,6 +142,29 @@
     <div id="risultati">
       <div class="verdict" id="verdict" role="status"></div>
       <div class="s-kpis" id="kpis"></div>
+
+      <div class="s-card" id="lint-card">
+        <h2 data-i18n="lintTitle">Mistakes the workbook shows by itself</h2>
+        <p class="s-sub" data-i18n="lintSub">A model is mostly blocks of copied formulas. A cell that breaks the pattern of the cells around it is where errors hide: a formula that differs from its column, a number typed over formulas, a total that leaves out a row.</p>
+        <div class="s-table-wrap"><table class="s-table" id="lint"></table></div>
+        <div class="s-actions"><button type="button" class="s-btn is-small" id="more-lint" data-i18n="more">Show more</button></div>
+        <details class="notes" id="lint-notes-wrap">
+          <summary id="lint-notes-sum"></summary>
+          <p class="note" data-i18n="notesSub">A number written inside a formula is invisible to whoever reads the sheet and is easy to forget when it changes. Putting it in a labelled cell is safer. These are notes, not mistakes.</p>
+          <div class="s-table-wrap"><table class="s-table" id="lint-notes"></table></div>
+        </details>
+      </div>
+
+      <div class="s-card" id="map-card">
+        <div class="map-head">
+          <h2 data-i18n="mapTitle">Map of the sheet</h2>
+          <select class="s-select" id="map-sheet" aria-label="Sheet" style="width:auto;min-width:180px"></select>
+        </div>
+        <p class="s-sub" data-i18n="mapSub">One square per cell. Hover a square to see the cell; click it to find it in the lists above.</p>
+        <div class="map-wrap"><canvas id="map" role="img"></canvas><div class="map-tip" id="map-tip" hidden></div></div>
+        <div class="legend" id="map-legend"></div>
+        <div class="s-actions"><button type="button" class="s-btn is-small is-primary" id="map-png" data-i18n="mapPng">Download the map (PNG)</button></div>
+      </div>
 
       <div class="s-card" id="start-card" hidden>
         <h2 data-i18n="startTitle">Add a Reconciliation sheet in five lines</h2>

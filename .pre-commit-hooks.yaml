@@ -2,11 +2,18 @@
 # since the last commit. In your .pre-commit-config.yaml:
 #
 #   - repo: https://github.com/D0M3N1C0X/excel-twin
-#     rev: v0.4.2
+#     rev: v0.5.0
 #     hooks:
 #       - id: excel-twin-diff
 - id: excel-twin-diff
   name: excel-twin diff (no formula lost since the last commit)
   entry: excel-twin diff --git HEAD
+  language: python
+  files: \.(xlsx|xlsm)$
+# Refuse a commit in which a workbook shows a likely mistake by itself (a formula that breaks its block, a number
+# among copied formulas, a short total, a formula error). Add `- id: excel-twin-lint` under hooks.
+- id: excel-twin-lint
+  name: excel-twin lint (no cell breaks the pattern of its block)
+  entry: excel-twin lint
   language: python
   files: \.(xlsx|xlsm)$

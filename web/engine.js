@@ -261,3 +261,138 @@ export function diffBooks(old, now) {
   const lost = changes.filter((c) => LOST.includes(c.kind));
   return { changes, sheetsAdded, sheetsRemoved, counts, lost, ok: lost.length === 0 };
 }
+
+// ---- mistakes a workbook shows by itself (excel_twin.lint) ------------------------------------------------
+// The same rules as the Python module, checked in CI against it (tests/js_vectors.py).
+export const LINT_KINDS = ["inconsistent", "pasted", "short_total", "error", "hardcoded"];
+export const MISTAKES = ["inconsistent", "pasted", "short_total", "error"];
+const PART = /(\$?)([A-Z]{1,3})(\$?)(\d+)|(\$?)([A-Z]{1,3})|(\$?)(\d+)/g;
+const SHEET_QUOTED = /'(?:[^']|'')+'!/g;
+const CALENDAR = /\b(?:DATE|TIME)\s*\([^()]*\)/gi;
+const NUMBER = /(?<![\p{L}\p{N}_.$:!\]])(\d+\.?\d*(?:E[+-]?\d+)?|\.\d+(?:E[+-]?\d+)?)(%?)(?![\p{L}\p{N}_.(:!\[])/giu;
+const PLAIN = new Set([100, 1000, 7, 24, 52, 60, 360, 365, 3600]);
+const SUMS = /^=\s*(?:SUM|SUBTOTAL\(\s*(?:9|109)\s*,)\s*\(?\s*(\$?[A-Z]{1,3}\$?\d+):(\$?[A-Z]{1,3}\$?\d+)\s*\)\s*$/i;
+const SUBTOTAL = /^=\s*(?:SUM|SUBTOTAL|AVERAGE|MIN|MAX|COUNT|COUNTA)\s*\(/i;
+const NEXT = ["above", "to the left"];
+const cellOf = (ref) => { const m = /^([A-Z]{1,3})(\d+)$/.exec(ref); return [columnNumber(m[1]), Number(m[2])]; };
+
+// lint.relative: the formula in R1C1 notation, so two cells hold the same copied formula when the text is equal.
+export function relativeFormula(formula, col, row) {
+  const strings = [];
+  const text = formula.replace(STRING, (s) => { strings.push(s); return `"${strings.length - 1}"`; });
+  const part = (_, d1, c, d2, r, d3, c2, d4, r2) => {
+    if (c) return `R${d2 ? r : `[${Number(r) - row}]`}C${d1 ? columnNumber(c) : `[${columnNumber(c) - col}]`}`;
+    if (c2) return `C${d3 ? columnNumber(c2) : `[${columnNumber(c2) - col}]`}`;
+    return `R${d4 ? r2 : `[${Number(r2) - row}]`}`;
+  };
+  const out = text.replace(REFERENCE, (whole, name, a) => {
+    if (!whole.includes(":") && !/\d/.test(a)) return whole;
+    const head = name == null ? "" : `${name}!`;
+    return head.toUpperCase() + whole.slice(head.length).replace(PART, part);
+  });
+  return out.replace(/"(\d+)"/g, (_, i) => strings[Number(i)]);
+}
+
+export function formulaFamily(formula) {
+  return formula.replace(STRING, '""').replace(REFERENCE, (whole) => whole.replace(/\d+/g, "#"));
+}
+
+export function typedNumbers(formula) {
+  const text = formula.replace(STRING, '""').replace(SHEET_QUOTED, "S!").replace(CALENDAR, "D()");
+  const out = [];
+  for (const m of text.matchAll(NUMBER)) {
+    const v = Number(m[1]) / (m[2] ? 100 : 1);
+    if ((Number.isInteger(v) && v >= 0 && v <= 12) || PLAIN.has(v) || v < 1e-6) continue;
+    out.push(m[0]);
+  }
+  return out;
+}
+
+
+// formulas, values: Maps key -> "=..." / value, as readBook gives them. Returns { findings: [{ sheet, cell, kind,
+// detail }], formulas, mistakes, notes, counts, ok }, in sheet, kind, row, column order.
+export function lint(formulas, values) {
+  const rel = new Map();
+  for (const [k, f] of formulas) { const [c, r] = cellOf(split(k)[1]); rel.set(k, relativeFormula(f, c, r)); }
+  const found = new Map();
+  // each finding also carries its parts, for a page that words it in another language: formula, other (the
+  // neighbour's formula), axis (0 above, 1 to the left), value, left (cells a total leaves out), typed (numbers)
+  const add = (k, kind, detail, parts = {}) => { const id = `${k}\t${kind}`; if (!found.has(id)) { const [sheet, cell] = split(k); found.set(id, { sheet, cell, kind, detail, formula: formulas.get(k) ?? null, ...parts }); } };
+  const filled = new Set(formulas.keys());
+  for (const [k, v] of values) if (v != null && v !== "") filled.add(k);
+  const lines = new Map();
+  for (const k of filled) {
+    const [sheet, ref] = split(k), [c, r] = cellOf(ref);
+    for (const [id, at] of [[`${sheet}\t0\t${c}`, r], [`${sheet}\t1\t${r}`, c]]) {
+      if (!lines.has(id)) lines.set(id, new Map());
+      lines.get(id).set(at, k);
+    }
+  }
+  const form = (line, i) => { const k = line.get(i); return k ? rel.get(k) ?? null : null; };
+  const copiedAcross = (k, axis) => {
+    const [sheet, ref] = split(k), [c, r] = cellOf(ref);
+    const [line, i] = axis === 0 ? [lines.get(`${sheet}\t1\t${r}`), c] : [lines.get(`${sheet}\t0\t${c}`), r];
+    return [line.get(i - 1), line.get(i + 1)].some((o) => o && rel.has(o)
+      && (rel.get(o) === rel.get(k) || formulaFamily(formulas.get(o)) === formulaFamily(formulas.get(k))));
+  };
+  const readsLine = (k, axis) => {
+    const [sheet, ref] = split(k), [c, r] = cellOf(ref);
+    return references(formulas.get(k), sheet).some((a) => a.sheet === sheet
+      && (axis === 0 ? a.col1 <= c && c <= a.col2 : a.row1 <= r && r <= a.row2));
+  };
+  for (const [id, line] of lines) {
+    const axis = Number(id.split("\t")[1]);
+    for (const [i, k] of line) {
+      const d = form(line, i - 1);
+      if (d == null || form(line, i + 1) !== d) continue;
+      if (form(line, i - 2) !== d && form(line, i + 2) !== d) continue;
+      if (rel.has(k)) {
+        if (rel.get(k) !== d && !SUBTOTAL.test(formulas.get(k)) && !copiedAcross(k, axis)
+          && !(readsLine(k, axis) && !readsLine(line.get(i - 1), axis))) {
+          add(k, "inconsistent", `${formulas.get(k)}, where the cell ${NEXT[axis]} holds ${formulas.get(line.get(i - 1))}`,
+            { other: formulas.get(line.get(i - 1)), axis });
+        }
+      } else if (isNumber(values.get(k))) {
+        add(k, "pasted", `${values.get(k)}, where the cell ${NEXT[axis]} holds ${formulas.get(line.get(i - 1))}`,
+          { other: formulas.get(line.get(i - 1)), axis, value: values.get(k) });
+      }
+    }
+  }
+  for (const [k, f] of formulas) {
+    const m = SUMS.exec(f);
+    if (!m) continue;
+    const [sheet, ref] = split(k), [col, row] = cellOf(ref);
+    const [c1, r1] = cellOf(m[1].replaceAll("$", "")), [c2, r2] = cellOf(m[2].replaceAll("$", ""));
+    let last, gap;
+    if (c1 === c2 && c2 === col && r1 < r2 && row - 3 <= r2 && r2 < row - 1) {
+      last = key(sheet, `${columnLetters(col)}${r2}`);
+      gap = []; for (let r = r2 + 1; r < row; r++) gap.push(key(sheet, `${columnLetters(col)}${r}`));
+    } else if (r1 === r2 && r2 === row && c1 < c2 && col - 3 <= c2 && c2 < col - 1) {
+      last = key(sheet, `${columnLetters(c2)}${row}`);
+      gap = []; for (let c = c2 + 1; c < col; c++) gap.push(key(sheet, `${columnLetters(c)}${row}`));
+    } else continue;
+    if (gap.every((g) => (rel.has(g) && rel.get(g) === rel.get(last))
+      || (!rel.has(last) && !rel.has(g) && isNumber(values.get(g)) && isNumber(values.get(last))))) {
+      const left = gap.length === 1 ? split(gap[0])[1] : `${split(gap[0])[1]}:${split(gap.at(-1))[1]}`;
+      add(k, "short_total", `${f} leaves out ${left}`, { left });
+    }
+  }
+  for (const [k, f] of formulas) {
+    const v = values.get(k);
+    if (typeof v === "string" && ERRORS.some((e) => v.startsWith(e))) add(k, "error", `${f} gives ${v}`, { value: v });
+  }
+  for (const [k, f] of formulas) {
+    const typed = typedNumbers(f);
+    if (typed.length) add(k, "hardcoded", `${typed.join(", ")} in ${f}`, { typed });
+  }
+  const order = Object.fromEntries(LINT_KINDS.map((k, i) => [k, i]));
+  const place = (x) => { const [c, r] = cellOf(x.cell); return [x.sheet, order[x.kind], r, c]; };
+  const findings = [...found.values()].sort((a, b) => {
+    const p = place(a), q = place(b);
+    for (let i = 0; i < 4; i++) if (p[i] !== q[i]) return p[i] < q[i] ? -1 : 1;
+    return 0;
+  });
+  const mistakes = findings.filter((x) => MISTAKES.includes(x.kind)), notes = findings.filter((x) => !MISTAKES.includes(x.kind));
+  const counts = Object.fromEntries(LINT_KINDS.map((k) => [k, findings.filter((x) => x.kind === k).length]));
+  return { findings, formulas: formulas.size, mistakes, notes, counts, ok: !mistakes.length };
+}

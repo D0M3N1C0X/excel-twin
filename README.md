@@ -51,6 +51,7 @@ anywhere holds a formula error (`#REF!`, `#DIV/0!`, …).
 | `coverage` | Which formulas the Reconciliation sheet reaches, following references and defined names back from every checked cell, and which it never compares |
 | `write` | `Reconciliation`: builds the sheet from (cell, Python value) pairs, with formulas, match column and summary |
 | `example` | The payroll behind `excel-twin example`, built right or with one formula typed wrong |
+| `lint` | Mistakes any workbook shows by itself: a formula that breaks its block, a number among copied formulas, a short total, formula errors; numbers typed inside formulas as notes |
 | `diff` | What changed between two versions of a workbook, cell by cell; fails when a formula was pasted over, overwritten or deleted |
 | `mutate` | Plants one known error in a copy (seven kinds, from a range one row short to a value pasted over its formula), to measure what the check can see |
 
@@ -85,12 +86,37 @@ none of the 452 edited formulas as lost, and named the exact changed cell in eve
 reconciliation let through ([study](study/REPORT.md#a-second-check-comparing-with-the-last-version)). The demo's
 *Compare two versions* tab does the same with two files you open.
 
+A third check needs no setup at all. `excel-twin lint` reads every formula with its neighbours and flags the cell that
+breaks the pattern of its block: a formula that differs from the copies above and below it, a number typed between
+copies of one formula, a total that stops a row short, and every formula error. On the same 540 errors it flagged
+**322 (60%)** with no Reconciliation sheet and no earlier version, 25 of them among the 41 the reconciliation let
+through, and gave **no false alarm in the 445,076 formulas** of the eleven workbooks as they are
+([study](study/REPORT.md#a-third-check-the-workbook-on-its-own)).
+
 ## Use
 
-### Try it in one minute
+### Any workbook, no setup
 
 ```bash
-pip install "excel-twin[formulas] @ git+https://github.com/D0M3N1C0X/excel-twin@v0.4.2"
+pip install "excel-twin[formulas] @ git+https://github.com/D0M3N1C0X/excel-twin@v0.5.0"
+excel-twin lint model.xlsx              # likely mistakes, cell by cell; exit code 1 when there are any
+excel-twin lint model.xlsx --notes      # also the numbers typed inside formulas (=B3*1.22), grouped by block
+```
+
+```text
+17 formulas read: 4 likely mistakes; numbers typed in 7 formulas, in 1 place
+  Orders!D3  differs from the formulas around it: =B3*C2, where the cell above holds =B2*C2
+  Orders!D6  a number where the column has formulas: 20, where the cell above holds =B5*C5
+  Orders!D9  total leaves out cells: =SUM(D2:D7) leaves out D8
+  Orders!D11  formula error: =1/(B11) gives #DIV/0!
+```
+
+Or drop the file on the [browser demo](https://d0m3n1c0x.github.io/excel-twin/tool/), which shows the same list and a
+map of each sheet you can download as an image. Nothing is uploaded.
+
+### Try the reconciliation in one minute
+
+```bash
 excel-twin example payroll.xlsx                    # a small payroll: model, workbook, Reconciliation sheet
 excel-twin check payroll.xlsx --formulas           # 9 of 9 checks match
 excel-twin example broken.xlsx --break             # the same payroll with one formula typed wrong
@@ -143,15 +169,16 @@ excel-twin diff deliverables/*.xlsx --git                # the same, against the
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/D0M3N1C0X/excel-twin
-  rev: v0.4.2
+  rev: v0.5.0
   hooks:
     - id: excel-twin-diff      # refuses a commit in which a workbook lost a formula
+    - id: excel-twin-lint      # refuses a commit in which a workbook shows a likely mistake
 ```
 
 ### On every push, as a GitHub Action
 
 ```yaml
-- uses: D0M3N1C0X/excel-twin@v0.4.2
+- uses: D0M3N1C0X/excel-twin@v0.5.0
   with:
     workbooks: deliverables/*.xlsx
     min-coverage: "0.9"          # optional

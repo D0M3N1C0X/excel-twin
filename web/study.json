@@ -28,6 +28,18 @@
   "missed": 41,
   "missed_by_check_located": 41
  },
+ "lint": {
+  "planted": 540,
+  "flagged": 322,
+  "flagged_not_caught": 209,
+  "either": 411,
+  "changed": 243,
+  "changed_either": 227,
+  "missed": 41,
+  "missed_flagged": 25,
+  "baseline_formulas": 445076,
+  "baseline_alarms": 0
+ },
  "kinds": [
   {
    "kind": "range_short",
