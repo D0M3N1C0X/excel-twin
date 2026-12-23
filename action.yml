@@ -1,7 +1,7 @@
 # excel-twin as a GitHub Action: recalculate workbooks with LibreOffice, check their Reconciliation sheets, scan every
 # cell for formula errors, and report in the job summary. One step:
 #
-#   - uses: D0M3N1C0X/excel-twin@v0.4.1
+#   - uses: D0M3N1C0X/excel-twin@v0.4.2
 #     with:
 #       workbooks: deliverables/*.xlsx
 #

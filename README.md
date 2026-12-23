@@ -90,7 +90,7 @@ reconciliation let through ([study](study/REPORT.md#a-second-check-comparing-wit
 ### Try it in one minute
 
 ```bash
-pip install "excel-twin[formulas] @ git+https://github.com/D0M3N1C0X/excel-twin@v0.4.1"
+pip install "excel-twin[formulas] @ git+https://github.com/D0M3N1C0X/excel-twin@v0.4.2"
 excel-twin example payroll.xlsx                    # a small payroll: model, workbook, Reconciliation sheet
 excel-twin check payroll.xlsx --formulas           # 9 of 9 checks match
 excel-twin example broken.xlsx --break             # the same payroll with one formula typed wrong
@@ -143,7 +143,7 @@ excel-twin diff deliverables/*.xlsx --git                # the same, against the
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/D0M3N1C0X/excel-twin
-  rev: v0.4.1
+  rev: v0.4.2
   hooks:
     - id: excel-twin-diff      # refuses a commit in which a workbook lost a formula
 ```
@@ -151,7 +151,7 @@ excel-twin diff deliverables/*.xlsx --git                # the same, against the
 ### On every push, as a GitHub Action
 
 ```yaml
-- uses: D0M3N1C0X/excel-twin@v0.4.1
+- uses: D0M3N1C0X/excel-twin@v0.4.2
   with:
     workbooks: deliverables/*.xlsx
     min-coverage: "0.9"          # optional

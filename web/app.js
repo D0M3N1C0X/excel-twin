@@ -401,10 +401,11 @@ function renderCompare() {
   $("cmp-out").hidden = false;
   const icon = d.ok ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg>'
     : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 7v6M12 16.5v.5"/></svg>';
-  let sub = d.ok ? (d.changes.length ? t("cmpOkSub", { c: i18n.number(d.counts.changed), a: i18n.number(d.counts.added), i: i18n.number(d.counts.inputs) }) : t("cmpSame"))
+  let sub = d.ok ? (d.changes.length ? t("cmpOkSub", { c: i18n.number(d.counts.changed), a: i18n.number(d.counts.added), i: i18n.number(d.counts.inputs) })
+    : d.sheetsAdded.length || d.sheetsRemoved.length ? "" : t("cmpSame"))
     : t("cmpBadSub");
   if (d.sheetsAdded.length || d.sheetsRemoved.length) {
-    sub += " " + t("cmpSheets", { a: d.sheetsAdded.map((s) => names.get(s) ?? s).join(", ") || "–", r: d.sheetsRemoved.map((s) => names.get(s) ?? s).join(", ") || "–" });
+    sub += (sub ? " " : "") + t("cmpSheets", { a: d.sheetsAdded.map((s) => names.get(s) ?? s).join(", ") || "–", r: d.sheetsRemoved.map((s) => names.get(s) ?? s).join(", ") || "–" });
   }
   $("cmp-verdict").className = `verdict ${d.ok ? "is-good" : "is-bad"}`;
   $("cmp-verdict").innerHTML = `${icon}<div><strong>${esc(d.ok ? t("cmpOkTitle") : d.lost.length === 1 ? t("cmpBadTitle1") : t("cmpBadTitle", { n: i18n.number(d.lost.length) }))}</strong><span>${esc(sub)}</span></div>`;

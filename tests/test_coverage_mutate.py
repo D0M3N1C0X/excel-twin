@@ -135,6 +135,25 @@ def test_reconciliation_written_from_python_checks_both_ways(tmp_path):
     assert cov.coverage(cov.formulas_from_file(path)).share == 1.0
 
 
+def test_the_summary_cell_does_not_claim_a_match_when_a_row_is_an_error(tmp_path):
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Model"
+    ws["A1"], ws["A2"] = "=1/0", 3
+    rec = et.Reconciliation()
+    rec.add("Model!A1", 5).add("Model!A2", 3)
+    rec.write(wb)
+    wb.save(tmp_path / "error.xlsx")
+    report = et.check(et.values_from_formulas(tmp_path / "error.xlsx"))
+    assert not report.ok and report.summary == "1 of 2 checks do not match"
+
+
+def test_accented_sheets_and_whole_rows_are_references():
+    got = [(a.sheet, a.col1, a.row1, a.col2, a.row2) for a in cov.references("=Qualità!B3+SUM(3:$5)", "S")]
+    assert got == [("QUALITÀ", 2, 3, 2, 3), ("S", 1, 3, 16384, 5)]
+
+
 def test_reconciliation_refuses_what_a_cell_cannot_hold():
     with pytest.raises(ValueError):
         et.Reconciliation().add("B2", 1)

@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 .coverage*
 build/
+*.egg-info/
 .claude/
 .DS_Store
 *.tmp

@@ -46,9 +46,17 @@ same(d.changes.map((x) => [x.kind, x.sheet, x.cell, x.before, x.after]), [
   ["inputs", "MODEL", "B1", "22.83", "4"], ["pasted", "MODEL", "B3", "=ROUND(B1*B2,2)", "34.25"],
   ["changed", "MODEL", "B4", '=IF(B3>30,"high","low")', '=IF(B3>40,"high","low")'], ["overwritten", "MODEL", "B5", "=B3/B2", "1"]], "diff");
 same(diffBooks(book, book).changes.length, 0, "a book compared with itself");
+// a deleted sheet loses its formulas, a renamed one does not (test_diff.py)
+const sheets = (o) => ({ formulas: new Map(Object.entries(o.f)), values: new Map(Object.entries(o.v)) });
+const two = sheets({ f: { "COSTS\tB1": "=S!A1*2" }, v: { "S\tA1": 2, "COSTS\tA1": "Total", "COSTS\tB1": 4 } });
+const gone = diffBooks(two, sheets({ f: {}, v: { "S\tA1": 2 } }));
+same([gone.ok, gone.changes.map((x) => [x.kind, x.sheet, x.cell])], [false, [["cleared", "COSTS", "B1"]]], "deleted sheet");
+const moved = diffBooks(two, sheets({ f: { "COSTS 2027\tB1": "=S!A1*2" }, v: { "S\tA1": 2, "COSTS 2027\tB1": 4 } }));
+same([moved.ok, moved.changes.length, moved.sheetsAdded], [true, 0, ["COSTS 2027"]], "renamed sheet");
 
 // shared formulas, as Excel writes a block filled down and across
 same(shiftFormula("=B2*$C$1+Data!D2:D4&\"A1\"", 3, 1), "=C5*$C$1+Data!E5:E7&\"A1\"", "shared formula");
+same(shiftFormula("=SUM(3:$5)+Qualità!B2", 1, 1), "=SUM(4:$5)+Qualità!C3", "whole rows and an accented sheet");
 same(shiftFormula("=SUM($A2:A$9)+INDEX($L:$L,2)", 2, 2), "=SUM($A4:C$9)+INDEX($L:$L,2)", "mixed references");
 const values = new Map(), formulas = new Map();
 parseSheet('<sheetData><row r="2"><c r="B2"><f t="shared" ref="B2:B4" si="0">A2*2</f><v>2</v></c><c r="C2" t="s"><v>0</v></c></row>'

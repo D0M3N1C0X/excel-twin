@@ -47,7 +47,8 @@ def reference_cases(per_book: int = 80) -> list[dict]:
         for sheet, ref in rng.sample(keys, min(per_book, len(keys))):
             out.append({"sheet": sheet, "formula": f[(sheet, ref)]})
     out += [{"sheet": "MODEL", "formula": "=SUM(B2:B40)+'P&L''s'!$C$5*Data!A:A-LOG10(C3)+1E-9+\"D4\""},
-            {"sheet": "S", "formula": '=LOG10(2)*ATAN2(1,1)+1E-9+"A1"&TRUE'}]
+            {"sheet": "S", "formula": '=LOG10(2)*ATAN2(1,1)+1E-9+"A1"&TRUE'},
+            {"sheet": "S", "formula": "=Qualità!B3+SUM(3:$5)+SUM(Übersicht!7:7)+HOUR(0.5)*24"}]
     for c in out:
         c["areas"] = [[a.sheet, a.col1, a.row1, a.col2, a.row2] for a in cov.references(c["formula"], c["sheet"])]
     return out

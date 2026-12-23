@@ -106,15 +106,16 @@ export function detectLayout(values, sheetNames) {
 
 // ---- references and coverage (excel_twin.coverage) ------------------------------------------------------
 // The same expression as coverage.REFERENCE in Python.
-const REFERENCE = /(?<![A-Za-z0-9_.$'])(?:('(?:[^']|'')+'|[A-Za-z_][A-Za-z0-9_.]*)!)?(\$?[A-Z]{1,3}\$?\d+|\$?[A-Z]{1,3}(?=:))(?::(\$?[A-Z]{1,3}\$?\d+|\$?[A-Z]{1,3}))?(?![A-Za-z0-9_(!])/g;
+const REFERENCE = /(?<![\p{L}\p{N}_.$'])(?:('(?:[^']|'')+'|[\p{L}_][\p{L}\p{N}_.]*)!)?(\$?[A-Z]{1,3}\$?\d+|\$?[A-Z]{1,3}(?=:)|\$?\d+(?=:\$?\d))(?::(\$?[A-Z]{1,3}\$?\d+|\$?[A-Z]{1,3}|\$?\d+))?(?![\p{L}\p{N}_(!])/gu;
 const STRING = /"(?:[^"]|"")*"/g;
 // A defined name: the same expression as coverage.NAME in Python.
-const NAME = /(?<![A-Za-z0-9_.$'!\\])([A-Za-z_\\][A-Za-z0-9_.]*)(?![A-Za-z0-9_.(!\[])/g;
-export const MAX_ROW = 1048576;
+const NAME = /(?<![\p{L}\p{N}_.$'!\\])([\p{L}_][\p{L}\p{N}_]*(?:\.[\p{L}\p{N}_]+)*|\\[\p{L}\p{N}_.]*)(?![\p{L}\p{N}_.(!\[])/gu;
+export const MAX_ROW = 1048576, MAX_COL = 16384;
 
 export function columnNumber(letters) { let n = 0; for (const ch of letters) n = n * 26 + ch.charCodeAt(0) - 64; return n; }
 export function columnLetters(n) { let s = ""; while (n) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = (n - 1 - r) / 26; } return s; }
-function corner(ref, whole) {
+function corner(ref, whole, wholeCol = 1) {
+  if (/^\$?\d+$/.test(ref)) return [wholeCol, Number(ref.replace("$", ""))];
   const m = /^\$?([A-Z]{1,3})\$?(\d*)$/.exec(ref);
   return [columnNumber(m[1]), m[2] ? Number(m[2]) : whole];
 }
@@ -135,7 +136,7 @@ export function references(formula, sheet, names = null) {
     const b = b0 ?? a;
     if (!whole.includes(":") && !/\d/.test(a)) continue;
     const target = name == null ? sheet : name.startsWith("'") ? name.slice(1, -1).replaceAll("''", "'") : name;
-    const [c1, r1] = corner(a, 1), [c2, r2] = corner(b, MAX_ROW);
+    const [c1, r1] = corner(a, 1), [c2, r2] = corner(b, MAX_ROW, MAX_COL);
     out.push({ sheet: target.toUpperCase(), col1: Math.min(c1, c2), row1: Math.min(r1, r2), col2: Math.max(c1, c2), row2: Math.max(r1, r2) });
   }
   return out;
@@ -195,7 +196,7 @@ export function coverage(formulas, layout = DEFAULT_LAYOUT, names = null) {
 export function shiftFormula(formula, dRow, dCol) {
   const parts = formula.split(/("(?:[^"]|"")*")/);
   return parts.map((p, i) => (i % 2 ? p : p.replace(REFERENCE, (whole, name, a, b) => {
-    const move = (ref) => ref.replace(/^(\$?)([A-Z]{1,3})(\$?)(\d*)$/, (_, dc, letters, dr, row) =>
+    const move = (ref) => /^\d+$/.test(ref) ? String(Number(ref) + dRow) : ref.replace(/^(\$?)([A-Z]{1,3})(\$?)(\d*)$/, (_, dc, letters, dr, row) =>
       dc + (dc ? letters : columnLetters(columnNumber(letters) + dCol)) + dr + (row === "" ? "" : dr ? row : String(Number(row) + dRow)));
     return (name != null ? `${name}!` : "") + move(a) + (b != null ? `:${move(b)}` : "");
   }))).join("");
@@ -241,10 +242,18 @@ export function diffBooks(old, now) {
   const order = (k) => { const [s, ref] = split(k); const m = /^([A-Z]+)(\d+)$/.exec(ref); return [s, Number(m[2]), columnNumber(m[1])]; };
   const keys = [...new Set([...a.keys(), ...b.keys()])].map((k) => [k, order(k)])
     .sort((x, y) => (x[1][0] < y[1][0] ? -1 : x[1][0] > y[1][0] ? 1 : x[1][1] - y[1][1] || x[1][2] - y[1][2]));
+  // a deleted sheet loses its formulas, unless a sheet that was added holds all of them in the same cells (renamed)
+  const formulasOf = (m, s) => new Map([...m].filter(([k, c]) => c.formula != null && split(k)[0] === s).map(([k, c]) => [split(k)[1], c.formula]));
+  const arrived = sheetsAdded.map((s) => formulasOf(b, s));
+  const renamed = new Set(sheetsRemoved.filter((s) => {
+    const f = [...formulasOf(a, s)];
+    return arrived.some((n) => f.every(([ref, text]) => n.get(ref) === text));
+  }));
   const changes = [];
   for (const [k] of keys) {
     const [sheet, cell] = split(k);
-    if (sheetsAdded.includes(sheet) || sheetsRemoved.includes(sheet)) continue;
+    if (sheetsAdded.includes(sheet) || renamed.has(sheet)) continue;
+    if (sheetsRemoved.includes(sheet) && a.get(k)?.formula == null) continue;
     const kind = diffKind(a.get(k), b.get(k));
     if (kind) changes.push({ kind, sheet, cell, before: text(a.get(k)), after: text(b.get(k)) });
   }
