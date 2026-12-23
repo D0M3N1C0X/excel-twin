@@ -52,6 +52,11 @@ def _main(argv: list[str] | None = None) -> int:
                    help="compare the file with its version at this git revision (default HEAD)")
     d.add_argument("--summary", type=Path, help="append the result as Markdown to this file")
     d.add_argument("--all", action="store_true", help="also list changed and added formulas and changed inputs")
+    li = sub.add_parser("lint", help="mistakes any workbook shows by itself: a formula that breaks its column, a "
+                                     "number pasted over formulas, a total that leaves out a row")
+    li.add_argument("files", nargs="+", type=Path, metavar="BOOK")
+    li.add_argument("--notes", action="store_true", help="also list the numbers typed inside formulas")
+    li.add_argument("--summary", type=Path, help="append the result as Markdown to this file")
     e = sub.add_parser("example", help="write a small model with a Reconciliation sheet, to try the tool")
     e.add_argument("out", type=Path)
     e.add_argument("--break", dest="broken", action="store_true", help="with one formula typed wrong")
@@ -124,6 +129,19 @@ def _main(argv: list[str] | None = None) -> int:
                     f.write(result.markdown(name) + "\n")
             lost += not result.ok
         return 1 if lost else 0
+    if a.command == "lint":
+        from . import lint
+        failed = 0
+        for path in a.files:
+            found = lint.lint_file(path)
+            if len(a.files) > 1:
+                print(f"## {path}")
+            found.print(notes=a.notes)
+            if a.summary:
+                with a.summary.open("a", encoding="utf-8") as f:
+                    f.write(found.markdown(f"excel-twin lint {path.name}") + "\n")
+            failed += not found.ok
+        return 1 if failed else 0
     if a.command == "recalc":
         from . import recalc
         print(f"recalculated -> {recalc.recalc(a.workbook, a.out_dir)}")

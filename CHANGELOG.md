@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.0 — 2026-12-23
+
+- `excel-twin lint BOOK ...` (`excel_twin.lint`): the mistakes any workbook shows by itself, with no Reconciliation
+  sheet and no earlier version. Every formula is read in relative form (R1C1), so a cell that breaks the pattern of
+  its block stands out: a formula that differs from the copies above and below it (or left and right), a number
+  typed between copies of one formula, a SUM that stops one or two cells before itself, and every formula error.
+  Numbers typed inside formulas (`=B3*1.22`) are listed as notes with `--notes`, one line per copied block. Exit
+  code 1 when there is a likely mistake; `--summary` writes Markdown. The first and last cell of a block,
+  subtotals, ratios under the figures they compare and formulas copied across rather than down are left alone.
+- A pre-commit hook, `excel-twin-lint`.
+- Demo: any workbook now gets the same lint, in English and Italian, and a map of each sheet (one square per cell:
+  formulas, numbers, text, likely mistakes, numbers typed in formulas) that can be downloaded as an image. The page
+  reads the same findings as Python: checked in CI on 887 formulas and a sheet with one of each mistake
+  (`tests/fixtures/lint/`), and locally on the 1,227 readable files of the reader test of 0.4.1.
+- The study measures lint on the same 540 planted errors (`study/lint_run.py`): it flags 322 (60%), among them 25 of
+  the 41 that changed a value and got past the reconciliation, and gives no false alarm in the 445,076 formulas of
+  the eleven workbooks.
+
 ## 0.4.2 — 2026-12-23
 
 A second reading of the whole package, looking for cases where it said "fine" and should not have. Fixed:

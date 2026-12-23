@@ -4,7 +4,7 @@
 // cannot drift apart.
 import { readFileSync } from "node:fs";
 import { readBook, parseSheet } from "../../web/book.js";
-import { check, coverage, diffBooks, excelRound, references, shiftFormula } from "../../web/engine.js";
+import { check, coverage, diffBooks, excelRound, formulaFamily, lint, references, relativeFormula, shiftFormula, typedNumbers } from "../../web/engine.js";
 
 const v = JSON.parse(readFileSync(new URL("../fixtures/js_vectors.json", import.meta.url), "utf-8"));
 let checked = 0;
@@ -84,5 +84,16 @@ same([...pre.values], [["MODEL\tA1", "a\nb & <c>"], ["MODEL\tB1", 12], ["MODEL\t
   "prefixed values");
 const refused = await odd("encrypted.xlsx").then(() => "", (e) => e.message);
 same(/password-protected/.test(refused), true, "encrypted file refused with a reason");
+
+// lint: the relative form, family and typed numbers of the portfolio's formulas, and every finding of a small order
+// sheet with one of each mistake (tests/lint_vectors.py, tests/fixtures/lint/make.py)
+const lv = JSON.parse(readFileSync(new URL("../fixtures/lint/vectors.json", import.meta.url), "utf-8"));
+for (const c of lv.formulas) {
+  same(relativeFormula(c.formula, c.col, c.row), c.relative, `relative ${c.formula}`);
+  same(formulaFamily(c.formula), c.family, `family ${c.formula}`);
+  same(typedNumbers(c.formula), c.numbers, `numbers ${c.formula}`);
+}
+const orders = await readBook(readFileSync(new URL("../fixtures/lint/mistakes.xlsx", import.meta.url)));
+same(lint(orders.formulas, orders.values).findings.map((x) => [x.sheet, x.cell, x.kind]), lv.mistakes, "lint findings");
 
 console.log(`${checked} of ${checked} values agree with the Python package`);

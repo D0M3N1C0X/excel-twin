@@ -2,13 +2,32 @@ import { createI18n } from "./design/i18n.js";
 import { writeXlsx } from "./design/xlsx.js";
 import { download } from "./design/table.js";
 import { readBook } from "./book.js";
-import { check, coverage, detectLayout, DEFAULT_LAYOUT, diffBooks, excelRound, LOST, naiveRound, split } from "./engine.js";
+import { check, columnLetters, columnNumber, coverage, detectLayout, DEFAULT_LAYOUT, diffBooks, excelRound, lint, LOST, MISTAKES, naiveRound, split } from "./engine.js";
 
 const dict = {
   en: {
     eyebrow: "Python model · Excel workbook · one answer",
-    title: "Does your workbook agree with your model?",
-    lead: "Open an Excel model that carries a Reconciliation sheet. Every figure is checked against the value Python computed, every cell is scanned for formula errors, and you see which formulas no check ever reaches.",
+    title: "Find the mistakes hiding in a workbook",
+    lead: "Open any Excel model. Every formula is read with its neighbours, so a cell that breaks the pattern shows up: a formula that differs from its column, a number typed over formulas, a total that leaves out a row. If the workbook carries a Reconciliation sheet, every figure is also checked against the value Python computed.",
+    lintTitle: "Mistakes the workbook shows by itself",
+    lintSub: "A model is mostly blocks of copied formulas. A cell that breaks the pattern of the cells around it is where errors hide: a formula that differs from its column, a number typed over formulas, a total that leaves out a row.",
+    notesSub: "A number written inside a formula is invisible to whoever reads the sheet and easy to forget when it changes; a labelled cell is safer. These are notes, not mistakes.",
+    mapSub: "One square per cell. Hover a square to see the cell; click a red one to find it in the list above.",
+    lintNone: "No cell breaks the pattern of the cells around it.",
+    lintBadTitle: "{n} likely mistakes in {formulas}", lintBadTitle1: "One likely mistake in {formulas}",
+    lintOkTitle: "No likely mistake in {formulas}",
+    lintScanSub: "No Reconciliation sheet, so no figure is compared with a model: these are the mistakes the workbook shows by itself. Add a Reconciliation sheet (below) to check every figure.",
+    kMistakes: "Likely mistakes", kTyped: "Numbers in formulas",
+    hProblem: "Problem", hHere: "This cell", hNext: "The cell next to it",
+    p_inconsistent0: "Differs from the formula above", p_inconsistent1: "Differs from the formula to the left",
+    p_pasted0: "A number among formulas", p_pasted1: "A number among formulas", p_short_total: "Total leaves out {left}",
+    p_error: "Formula error",
+    notesSum: "Numbers typed inside {n} formulas, in {g} places", notesSumG1: "Numbers typed inside {n} formulas, all in one place", notesSum1: "A number typed inside 1 formula",
+    hNumbers: "Numbers", hCells: "Cells",
+    mapTitle: "Map of the sheet", mapPng: "Download the map (PNG)", mapCells: "{rows} rows × {cols} columns",
+    mFormula: "Formula", mChecked: "Formula a check reaches", mUnchecked: "Formula no check reaches", mNumber: "Number",
+    mText: "Text", mMistake: "Likely mistake", mNote: "Number typed in a formula", mapExport: "excel-twin · {file} · {sheet}",
+    mapFoot: "{m} likely mistakes · {k} numbers typed in formulas · d0m3n1c0x.github.io/excel-twin",
     privacy: "The workbook is read in this page and never uploaded. Nothing is kept after you close it except the language.",
     tabCheck: "Check a workbook", tabStudy: "What a check catches", tabRound: "Excel's rounding",
     tabCompare: "Compare two versions",
@@ -92,8 +111,27 @@ const dict = {
   },
   it: {
     eyebrow: "Modello Python · workbook Excel · una sola risposta",
-    title: "Il tuo workbook è d'accordo col modello?",
-    lead: "Apri un modello Excel che ha un foglio di riconciliazione. Ogni cifra viene confrontata col valore calcolato da Python, ogni cella viene controllata per errori di formula, e vedi quali formule nessun controllo raggiunge mai.",
+    title: "Trova gli errori nascosti in un foglio Excel",
+    lead: "Apri un qualsiasi modello Excel. Ogni formula viene letta insieme alle vicine, così salta fuori la cella che rompe lo schema: una formula diversa dalla sua colonna, un numero scritto sopra le formule, un totale che lascia fuori una riga. Se il workbook ha un foglio di riconciliazione, ogni cifra viene anche confrontata col valore calcolato da Python.",
+    lintTitle: "Errori che il foglio mostra da solo",
+    lintSub: "Un modello è fatto soprattutto di blocchi di formule copiate. Gli errori si nascondono nella cella che rompe lo schema delle vicine: una formula diversa dalla sua colonna, un numero scritto sopra le formule, un totale che lascia fuori una riga.",
+    notesSub: "Un numero scritto dentro una formula non lo vede chi legge il foglio, ed è facile dimenticarlo quando cambia: meglio una cella con un'etichetta. Sono note, non errori.",
+    mapSub: "Un quadrato per cella. Passa sopra un quadrato per vedere la cella; clicca su uno rosso per trovarlo nell'elenco qui sopra.",
+    lintNone: "Nessuna cella rompe lo schema delle celle vicine.",
+    lintBadTitle: "{n} probabili errori in {formulas}", lintBadTitle1: "Un probabile errore in {formulas}",
+    lintOkTitle: "Nessun probabile errore in {formulas}",
+    lintScanSub: "Non c'è un foglio di riconciliazione, quindi nessuna cifra viene confrontata con un modello: questi sono gli errori che il foglio mostra da solo. Aggiungi un foglio di riconciliazione (qui sotto) per controllare ogni cifra.",
+    kMistakes: "Probabili errori", kTyped: "Numeri nelle formule",
+    hProblem: "Problema", hHere: "Questa cella", hNext: "La cella accanto",
+    p_inconsistent0: "Diversa dalla formula sopra", p_inconsistent1: "Diversa dalla formula a sinistra",
+    p_pasted0: "Un numero tra le formule", p_pasted1: "Un numero tra le formule", p_short_total: "Il totale lascia fuori {left}",
+    p_error: "Errore di formula",
+    notesSum: "Numeri scritti dentro {n} formule, in {g} punti", notesSumG1: "Numeri scritti dentro {n} formule, tutti in un punto", notesSum1: "Un numero scritto dentro 1 formula",
+    hNumbers: "Numeri", hCells: "Celle",
+    mapTitle: "Mappa del foglio", mapPng: "Scarica la mappa (PNG)", mapCells: "{rows} righe × {cols} colonne",
+    mFormula: "Formula", mChecked: "Formula raggiunta da un controllo", mUnchecked: "Formula che nessun controllo raggiunge", mNumber: "Numero",
+    mText: "Testo", mMistake: "Probabile errore", mNote: "Numero scritto in una formula", mapExport: "excel-twin · {file} · {sheet}",
+    mapFoot: "{m} probabili errori · {k} numeri scritti nelle formule · d0m3n1c0x.github.io/excel-twin",
     privacy: "Il workbook viene letto in questa pagina e non viene mai caricato. Alla chiusura non resta nulla, tranne la lingua.",
     tabCheck: "Controlla un workbook", tabStudy: "Cosa vede un controllo", tabRound: "L'arrotondamento di Excel",
     tabCompare: "Confronta due versioni",
@@ -193,7 +231,7 @@ const readError = (err) => (i18n.lang === "it" ? READ_ERRORS_IT.find(([re]) => r
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const PAGE = 15;
-let study = null, book = null, result = null, showRows = PAGE, showUn = PAGE, showMiss = 12, rowFilter = "bad";
+let study = null, book = null, result = null, showRows = PAGE, showUn = PAGE, showMiss = 12, rowFilter = "bad", showLint = PAGE, mapSheet = null;
 
 // ---- tabs --------------------------------------------------------------------------------------------
 function tab(name) {
@@ -243,7 +281,8 @@ function run() {
     if ($("o-sheet").value.trim()) { $("risultati").style.display = "none"; message(t("noSheet"), "error"); return; }
     // any workbook: no figures to compare, but every cell can still be scanned for formula errors
     const r = check(book.data.values, { ...DEFAULT_LAYOUT, sheet: "\u0000" });
-    result = { scan: true, r };
+    result = { scan: true, r, lint: lint(book.data.formulas, book.data.values) };
+    showLint = PAGE; mapSheet = null;
     message(t("loaded", { name: book.name, sheets: tn("nSheets", book.data.sheetNames.length), formulas: tn("nFormulas", book.data.formulas.size) }));
     render();
     return;
@@ -252,8 +291,8 @@ function run() {
   const r = check(book.data.values, layout);
   const c = coverage(book.data.formulas, layout, book.data.names);
   const uncovered = [...book.data.formulas.keys()].filter((k) => !k.startsWith(`${rec}\t`) && !c.covered.has(k));
-  result = { layout, r, c, uncovered };
-  showRows = PAGE; showUn = PAGE;
+  result = { layout, r, c, uncovered, lint: lint(book.data.formulas, book.data.values) };
+  showRows = PAGE; showUn = PAGE; showLint = PAGE; mapSheet = null;
   rowFilter = r.mismatches.length ? "bad" : "all";
   message(t("loaded", { name: book.name, sheets: tn("nSheets", book.data.sheetNames.length), formulas: tn("nFormulas", book.data.formulas.size) }));
   render();
@@ -266,23 +305,27 @@ function render() {
   const bad = r.mismatches.length, errs = r.formulaErrors.length;
   for (const id of ["cov-card", "rows-card", "un-card"]) $(id).hidden = !!scan;
   $("start-card").hidden = !scan;
-  const icon = r.ok ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg>'
+  const icon = (scan ? result.lint.ok : r.ok) ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg>'
     : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 7v6M12 16.5v.5"/></svg>';
   let title, sub;
+  const L = result.lint, nm = L.mistakes.length, formulasText = tn("nFormulas", book.data.formulas.size);
   if (scan) {
-    const n = i18n.number(book.data.formulas.size);
-    title = errs ? t("scanBadTitle", { e: i18n.number(errs), n }) : tn("scanTitle", book.data.formulas.size); sub = t("scanSub");
+    title = nm ? t(nm === 1 ? "lintBadTitle1" : "lintBadTitle", { n: i18n.number(nm), formulas: formulasText })
+      : t("lintOkTitle", { formulas: formulasText });
+    sub = t("lintScanSub");
   } else if (!r.checks) { title = t("noRows", { row: layout.firstRow }); sub = ""; }
   else if (r.ok) { title = tn("okTitle", r.checks); sub = t("okSub"); }
   else { title = bad ? t(bad === 1 ? "badTitle1" : "badTitle", { bad: i18n.number(bad), n: i18n.number(r.checks) }) : tn("badErrTitle", errs, { e: i18n.number(errs) }); sub = t("badSub"); }
-  $("verdict").className = `verdict ${(scan ? !errs : r.ok) ? "is-good" : "is-bad"}`;
+  $("verdict").className = `verdict ${(scan ? L.ok : r.ok) ? "is-good" : "is-bad"}`;
   $("verdict").innerHTML = `${icon}<div><strong>${esc(title)}</strong><span>${esc(sub)}</span></div>`;
   const kpi = (k, v, cls = "") => `<div class="s-kpi ${cls}"><div class="k">${esc(t(k))}</div><div class="v">${esc(v)}</div></div>`;
   const names = new Map(book.data.sheetNames.map((n) => [n.toUpperCase(), n]));
   if (scan) {
     $("kpis").innerHTML = kpi("kSheets", i18n.number(book.data.sheetNames.length)) + kpi("kFormulas", i18n.number(book.data.formulas.size))
-      + kpi("kErr", i18n.number(errs), errs ? "is-bad" : "is-good");
+      + kpi("kMistakes", i18n.number(nm), nm ? "is-bad" : "is-good") + kpi("kTyped", i18n.number(L.notes.length));
     renderErrors(r, names);
+    renderLint(names);
+    renderMap(names);
     return;
   }
   $("kpis").innerHTML = kpi("kChecks", i18n.number(r.checks)) + kpi("kBad", i18n.number(bad), bad ? "is-bad" : "is-good")
@@ -306,6 +349,8 @@ function render() {
   $("more-rows").hidden = lines.length <= showRows;
 
   renderErrors(r, names);
+  renderLint(names);
+  renderMap(names);
 
 
   $("uncovered").innerHTML = uncovered.length ? `<thead><tr><th class="l">${t("hSheet")}</th><th class="l">${t("hCell")}</th><th class="l">${t("hFormula")}</th><th>${t("hValue")}</th></tr></thead><tbody>`
@@ -313,6 +358,164 @@ function render() {
     : `<tbody><tr><td class="l">${esc(t("unNone"))}</td></tr></tbody>`;
   $("more-un").hidden = uncovered.length <= showUn;
   $("dl-un").hidden = !uncovered.length;
+}
+
+// ---- mistakes the workbook shows by itself, and the map of a sheet ----------------------------------------
+function problem(x) {
+  if (x.kind === "short_total") return t("p_short_total", { left: x.left });
+  if (x.kind === "error") return t("p_error");
+  return t(`p_${x.kind}${x.axis ?? 0}`);
+}
+
+function renderLint(names) {
+  const L = result.lint;
+  const rows = L.mistakes.filter((x) => x.kind !== "error");      // formula errors have their own card
+  const head = `<thead><tr><th class="l">${t("hSheet")}</th><th class="l">${t("hCell")}</th><th class="l">${t("hProblem")}</th><th class="l">${t("hHere")}</th><th class="l">${t("hNext")}</th></tr></thead>`;
+  $("lint").innerHTML = rows.length ? head + "<tbody>" + rows.slice(0, showLint).map((x) => {
+    const here = x.kind === "pasted" ? fmt(x.value) : x.formula;
+    return `<tr data-cell="${esc(x.sheet)}\t${esc(x.cell)}"><td class="l">${esc(names.get(x.sheet) ?? x.sheet)}</td><td class="l">${esc(x.cell)}</td>`
+      + `<td class="l"><span class="tag is-bad">${esc(problem(x))}</span></td><td class="f">${esc(here)}</td><td class="f">${esc(x.other ?? "")}</td></tr>`;
+  }).join("") + "</tbody>" : `<tbody><tr><td class="l">${esc(t("lintNone"))}</td></tr></tbody>`;
+  $("more-lint").hidden = rows.length <= showLint;
+  const groups = groupNotes(L.notes);
+  $("lint-notes-wrap").hidden = !L.notes.length;
+  $("lint-notes-sum").textContent = L.notes.length === 1 ? t("notesSum1")
+    : t(groups.length === 1 ? "notesSumG1" : "notesSum", { n: i18n.number(L.notes.length), g: i18n.number(groups.length) });
+  $("lint-notes").innerHTML = `<thead><tr><th class="l">${t("hSheet")}</th><th class="l">${t("hCells")}</th><th class="l">${t("hNumbers")}</th><th class="l">${t("hFormula")}</th></tr></thead><tbody>`
+    + groups.slice(0, 200).map((g) => `<tr><td class="l">${esc(names.get(g.sheet) ?? g.sheet)}</td><td class="l">${esc(g.cells)}</td><td class="l"><span class="tag is-warn">${esc(g.typed)}</span></td><td class="f">${esc(g.formula)}</td></tr>`).join("") + "</tbody>";
+}
+
+// The same grouping as Lint.grouped_notes in Python: one entry per run of cells in a column with the same numbers.
+function groupNotes(notes) {
+  const out = [], runs = new Map();
+  const close = (k, run) => out.push({ sheet: run.sheet, cells: run.n === 1 ? run.first : `${run.first}:${columnLetters(run.col)}${run.last}`, typed: run.typed, formula: run.formula, n: run.n });
+  for (const x of notes) {
+    const m = /^([A-Z]+)(\d+)$/.exec(x.cell), col = columnNumber(m[1]), row = Number(m[2]);
+    const typed = x.typed.join(", "), k = `${x.sheet}\t${col}\t${typed}`, run = runs.get(k);
+    if (run && run.last === row - 1) { run.last = row; run.n += 1; continue; }
+    if (run) close(k, run);
+    runs.set(k, { sheet: x.sheet, col, first: x.cell, last: row, n: 1, typed, formula: x.formula });
+  }
+  for (const [k, run] of runs) close(k, run);
+  return out;
+}
+
+const MAP_KINDS = ["mistake", "note", "checked", "unchecked", "formula", "number", "text"];
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+function mapColours() {
+  return { mistake: css("--bad"), note: css("--warn"), checked: css("--good"), unchecked: css("--accent"), formula: css("--accent"),
+    number: css("--muted"), text: css("--ink-2"), empty: css("--surface-2") };
+}
+
+function mapCells(sheet) {
+  const L = result.lint, marks = new Map();
+  for (const x of L.findings) if (x.sheet === sheet) marks.set(x.cell, MISTAKES.includes(x.kind) ? "mistake" : marks.get(x.cell) ?? "note");
+  const cells = new Map();
+  let rows = 0, cols = 0;
+  const put = (k, kind) => {
+    const [s, ref] = split(k);
+    if (s !== sheet) return;
+    const m = /^([A-Z]+)(\d+)$/.exec(ref), c = columnNumber(m[1]), r = Number(m[2]);
+    rows = Math.max(rows, r); cols = Math.max(cols, c);
+    cells.set(ref, { r, c, kind: marks.get(ref) ?? kind });
+  };
+  for (const [k, v] of book.data.values) if (!book.data.formulas.has(k) && v !== "" && v != null) put(k, typeof v === "number" ? "number" : "text");
+  for (const k of book.data.formulas.keys()) put(k, result.scan ? "formula" : result.c.covered.has(k) ? "checked" : "unchecked");
+  return { cells, rows, cols };
+}
+
+let mapState = null;
+function renderMap(names) {
+  const sheets = book.data.sheetNames.filter((n) => [...book.data.formulas.keys(), ...book.data.values.keys()].some((k) => k.startsWith(`${n.toUpperCase()}\t`)));
+  $("map-card").hidden = !sheets.length;
+  if (!sheets.length) return;
+  // open on the sheet with the most mistakes, else the one with the most formulas
+  if (!mapSheet || !sheets.some((n) => n.toUpperCase() === mapSheet)) {
+    const score = (n) => { const u = n.toUpperCase(); return [result.lint.mistakes.filter((x) => x.sheet === u).length, [...book.data.formulas.keys()].filter((k) => k.startsWith(`${u}\t`)).length]; };
+    mapSheet = sheets.map((n) => [n, score(n)]).sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1])[0][0].toUpperCase();
+  }
+  $("map-sheet").innerHTML = sheets.map((n) => `<option value="${esc(n.toUpperCase())}"${n.toUpperCase() === mapSheet ? " selected" : ""}>${esc(n)}</option>`).join("");
+  const { cells, rows, cols } = mapCells(mapSheet);
+  const width = Math.min($("map-card").clientWidth - 48 || 800, 1100);
+  const [w, h] = cellSize(rows, cols, width, 6000);
+  const dpr = window.devicePixelRatio || 1;
+  const canvas = $("map");
+  canvas.width = Math.max(1, cols * w) * dpr; canvas.height = Math.max(1, rows * h) * dpr;
+  canvas.style.width = `${cols * w}px`; canvas.style.height = `${rows * h}px`;
+  const g = canvas.getContext("2d");
+  g.scale(dpr, dpr);
+  drawCells(g, cells, rows, cols, w, h, mapColours());
+  canvas.setAttribute("aria-label", `${t("mapTitle")}: ${names.get(mapSheet) ?? mapSheet}, ${t("mapCells", { rows: i18n.number(rows), cols: i18n.number(cols) })}`);
+  mapState = { cells, rows, cols, w, h, names };
+  const present = new Set([...cells.values()].map((x) => x.kind));
+  const label = { mistake: "mMistake", note: "mNote", checked: "mChecked", unchecked: "mUnchecked", formula: "mFormula", number: "mNumber", text: "mText" };
+  const colours = mapColours();
+  $("map-legend").innerHTML = MAP_KINDS.filter((k) => present.has(k)).map((k) => `<span style="--c:${colours[k]}">${esc(t(label[k]))}</span>`).join("");
+}
+
+// Cells are as wide as the columns allow and as tall as the rows allow, square when both fit: a long, narrow
+// sheet becomes a band of thin rows rather than a one-pixel line.
+function cellSize(rows, cols, width, height) {
+  const w = Math.max(2, Math.min(28, Math.floor(width / Math.max(cols, 1))));
+  return [w, Math.max(1, Math.min(w, Math.floor(height / Math.max(rows, 1))))];
+}
+
+const ALPHA = { unchecked: 0.55, formula: 0.55, text: 0.3 };
+function drawCells(g, cells, rows, cols, w, h, colours, x0 = 0, y0 = 0) {
+  const gx = w >= 6 ? 1 : 0, gy = h >= 6 ? 1 : 0;
+  g.fillStyle = colours.empty;
+  g.fillRect(x0, y0, cols * w, rows * h);
+  for (const x of cells.values()) {
+    g.fillStyle = colours[x.kind];
+    g.globalAlpha = ALPHA[x.kind] ?? 1;
+    g.fillRect(x0 + (x.c - 1) * w, y0 + (x.r - 1) * h, w - gx, h - gy);
+  }
+  g.globalAlpha = 1;
+  // mistakes are drawn last and never less than four pixels tall, so one stays visible among thousands of rows
+  g.fillStyle = colours.mistake;
+  for (const x of cells.values()) if (x.kind === "mistake") {
+    const t = Math.max(h, 4);
+    g.fillRect(x0 + (x.c - 1) * w, y0 + (x.r - 1) * h - (t - h) / 2, w - gx, t - gy);
+  }
+}
+
+function cellAt(ev) {
+  if (!mapState) return null;
+  const rect = $("map").getBoundingClientRect();
+  const c = Math.floor((ev.clientX - rect.left) / mapState.w) + 1, r = Math.floor((ev.clientY - rect.top) / mapState.h) + 1;
+  return `${columnLetters(c)}${r}`;
+}
+
+function exportMap() {
+  const { cells, rows, cols } = mapState;
+  const [cw, ch] = cellSize(rows, cols, 1000, 1400);
+  const pad = 32, head = 64, foot = 72, w = Math.max(cols * cw, 640) + pad * 2, h = rows * ch + head + foot + pad;
+  const scale = 2, c = document.createElement("canvas");
+  c.width = w * scale; c.height = h * scale;
+  const g = c.getContext("2d"), colours = mapColours();
+  g.scale(scale, scale);
+  g.fillStyle = css("--surface") || "#fff"; g.fillRect(0, 0, w, h);
+  g.fillStyle = css("--ink") || "#111";
+  g.font = `700 20px ${css("--font-display") || "sans-serif"}`;
+  g.fillText(t("mapExport", { file: book.name, sheet: mapState.names.get(mapSheet) ?? mapSheet }), pad, pad + 14);
+  g.font = `14px ${css("--font") || "sans-serif"}`; g.fillStyle = css("--ink-2") || "#555";
+  g.fillText(t("mapCells", { rows: i18n.number(rows), cols: i18n.number(cols) }), pad, pad + 36);
+  drawCells(g, cells, rows, cols, cw, ch, colours, pad, head + 8);
+  // the legend, for the kinds this sheet has
+  const label = { mistake: "mMistake", note: "mNote", checked: "mChecked", unchecked: "mUnchecked", formula: "mFormula", number: "mNumber", text: "mText" };
+  const present = new Set([...cells.values()].map((x) => x.kind));
+  let lx = pad;
+  g.font = `13px ${css("--font") || "sans-serif"}`;
+  for (const k of MAP_KINDS.filter((x) => present.has(x))) {
+    g.fillStyle = colours[k]; g.globalAlpha = ALPHA[k] ?? 1; g.fillRect(lx, h - 52, 11, 11); g.globalAlpha = 1;
+    g.fillStyle = css("--ink-2") || "#555"; g.fillText(t(label[k]), lx + 17, h - 42);
+    lx += 17 + g.measureText(t(label[k])).width + 18;
+  }
+  const L = result.lint, sheet = mapSheet;
+  g.font = `14px ${css("--font") || "sans-serif"}`;
+  g.fillStyle = css("--ink-2") || "#555";
+  g.fillText(t("mapFoot", { m: i18n.number(L.mistakes.filter((x) => x.sheet === sheet).length), k: i18n.number(L.notes.filter((x) => x.sheet === sheet).length) }), pad, h - 22);
+  c.toBlob((blob) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${book.name.replace(/\.xls[xm]$/i, "")}-${sheet.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-map.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }, "image/png");
 }
 
 function renderErrors(r, names) {
@@ -323,6 +526,30 @@ function renderErrors(r, names) {
 
 $("row-filter").addEventListener("click", (e) => { const f = e.target.closest("button")?.dataset.f; if (f) { rowFilter = f; showRows = PAGE; render(); } });
 $("more-rows").addEventListener("click", () => { showRows += PAGE * 4; render(); });
+$("more-lint").addEventListener("click", () => { showLint += PAGE * 4; render(); });
+$("map-sheet").addEventListener("change", (e) => { mapSheet = e.target.value; render(); });
+$("map-png").addEventListener("click", () => { if (mapState) exportMap(); });
+$("map").addEventListener("mousemove", (ev) => {
+  const ref = cellAt(ev), tip = $("map-tip"), x = ref && mapState.cells.get(ref);
+  if (!x) { tip.hidden = true; return; }
+  const k = `${mapSheet}\t${ref}`, f = book.data.formulas.get(k), v = book.data.values.get(k);
+  const finding = result.lint.findings.find((y) => y.sheet === mapSheet && y.cell === ref);
+  tip.textContent = `${ref}  ${f ?? fmt(v)}${finding ? `  · ${finding.kind === "hardcoded" ? t("mNote") : problem(finding)}` : ""}`;
+  const wrap = $("map").parentElement.getBoundingClientRect();
+  tip.style.left = `${Math.min(ev.clientX - wrap.left + 14, wrap.width - 200)}px`; tip.style.top = `${ev.clientY - wrap.top + 14}px`;
+  tip.hidden = false;
+});
+$("map").addEventListener("mouseleave", () => { $("map-tip").hidden = true; });
+$("map").addEventListener("click", (ev) => {
+  const ref = cellAt(ev);
+  if (!ref) return;
+  const rows = result.lint.mistakes.filter((x) => x.kind !== "error"), i = rows.findIndex((x) => x.sheet === mapSheet && x.cell === ref);
+  if (i < 0) return;
+  if (i >= showLint) { showLint = i + 1; render(); }
+  const tr = document.querySelector(`#lint tr[data-cell="${CSS.escape(`${mapSheet}\t${ref}`)}"]`);
+  document.querySelectorAll("#lint tr.is-hit").forEach((x) => x.classList.remove("is-hit"));
+  if (tr) { tr.classList.add("is-hit"); tr.scrollIntoView({ block: "center", behavior: "smooth" }); }
+});
 $("more-un").addEventListener("click", () => { showUn += PAGE * 4; render(); });
 $("dl-un").addEventListener("click", () => {
   const names = new Map(book.data.sheetNames.map((n) => [n.toUpperCase(), n]));

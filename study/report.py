@@ -54,7 +54,35 @@ def load() -> dict:
     for x in diffs:
         x["flagged"] = x["flagged"] == "True"
         x["only_that_cell"] = x["only_that_cell"] == "True"
-    return {"mutants": mutants, "books": books, "sheets": sheets, "run": run, "diffs": diffs}
+    lints = read("lint.csv")
+    for x in lints:
+        x["flagged"] = x["flagged"] == "True"
+        x["caught_by_check"] = x["caught_by_check"] == "True"
+    lint_books = read("lint_books.csv")
+    for b in lint_books:
+        for k in b:
+            if k != "workbook":
+                b[k] = int(b[k])
+    return {"mutants": mutants, "books": books, "sheets": sheets, "run": run, "diffs": diffs, "lints": lints,
+            "lint_books": lint_books}
+
+
+def lint_numbers(d: dict) -> dict:
+    xs = d["lints"]
+    changed = {(m["workbook"], m["id"]) for m in d["mutants"] if m["changed"]}
+    missed = {(m["workbook"], m["id"]) for m in d["mutants"] if m["changed"] and not m["caught"]}
+    kinds = [{"kind": k, "planted": sum(x["kind"] == k for x in xs),
+              "flagged": sum(x["flagged"] for x in xs if x["kind"] == k)} for k in KINDS]
+    return {"planted": len(xs), "flagged": sum(x["flagged"] for x in xs),
+            "flagged_not_caught": sum(x["flagged"] and not x["caught_by_check"] for x in xs),
+            "either": sum(x["flagged"] or x["caught_by_check"] for x in xs),
+            "changed": len(changed), "changed_either": sum((x["flagged"] or x["caught_by_check"]) for x in xs
+                                                          if (x["workbook"], x["id"]) in changed),
+            "missed": len(missed),
+            "missed_flagged": sum(x["flagged"] for x in xs if (x["workbook"], x["id"]) in missed),
+            "kinds": kinds, "baseline_formulas": sum(b["formulas"] for b in d["lint_books"]),
+            "baseline_alarms": sum(b[k] for b in d["lint_books"] for k in ("inconsistent", "pasted", "short_total",
+                                                                              "error"))}
 
 
 def diff_numbers(d: dict) -> dict:
@@ -107,6 +135,7 @@ def numbers(d: dict) -> dict:
         "unreached_caught_by_errors": unreached_by_errors,
         "missed_by_kind": Counter(m["kind"] for m in missed),
         "diff": diff_numbers(d),
+        "lint": lint_numbers(d),
     }
 
 
@@ -223,6 +252,9 @@ def report(d: dict, n: dict) -> str:
         "### A second check: comparing with the last version",
         "",
         *diff_section(n),
+        "### A third check: the workbook on its own",
+        "",
+        *lint_section(n),
         "### By workbook",
         "",
         "| Workbook | Checks | Formulas | Reached | Planted | Changed a value | Caught | Got through |",
@@ -279,6 +311,7 @@ def report(d: dict, n: dict) -> str:
         'pip install -e ".[test]"         # and LibreOffice on PATH',
         "python study/run.py              # about an hour on four cores; writes study/results/",
         "python study/diff_run.py         # a few minutes; the same errors seen by excel-twin diff",
+        "python study/lint_run.py         # a few minutes; the same errors seen by excel-twin lint",
         "python study/report.py           # writes this file and web/study.json",
         "```",
         "",
@@ -314,6 +347,36 @@ def diff_section(n: dict) -> list[str]:
     ]
 
 
+def lint_section(n: dict) -> list[str]:
+    x = n["lint"]
+    rows = [row(LABEL[k["kind"]], k["planted"], k["flagged"], pct(k["flagged"], k["planted"])) for k in x["kinds"]]
+    return [
+        "`excel-twin lint` needs neither a Reconciliation sheet nor an earlier version: it reads every formula with "
+        "its neighbours and flags a cell that breaks the pattern of its block (a formula that differs from the copies "
+        "above and below it, a number between copies of one formula, a total that stops a row or two short) and "
+        "every formula error. The same errors were planted again and each copy linted (`study/lint_run.py`); an "
+        "error counts as flagged when the copy has a likely mistake at that cell that the baseline does not have.",
+        "",
+        f"- **It flagged {fmt(x['flagged'])} of the {fmt(x['planted'])} planted errors "
+        f"({pct(x['flagged'], x['planted'])})**, with no setup at all.",
+        f"- **{fmt(x['flagged_not_caught'])} of them were not caught by the reconciliation**, most because they "
+        f"change no value today, and {x['missed_flagged']} of the {x['missed']} errors that did change a value and "
+        f"got through. With the reconciliation, {fmt(x['either'])} "
+        f"of the {fmt(x['planted'])} planted errors are seen by one check or the other.",
+        f"- **The eleven workbooks themselves, which reconcile, gave {x['baseline_alarms']} likely mistakes** in "
+        f"{fmt(x['baseline_formulas'])} formulas: the rules leave alone the first and last cell of a block, subtotals, "
+        "ratios under the figures they compare, and formulas copied across rather than down.",
+        "",
+        "| Kind of error | Planted | Flagged by lint | Share |",
+        "|---|---:|---:|---:|",
+        *rows,
+        "",
+        "Lint is blind to an error copied down a whole column, and to a cell that is not part of a block. It points "
+        "at cells that look wrong; whether they are wrong stays with the person who reads them.",
+        "",
+    ]
+
+
 def page_data(d: dict, n: dict) -> dict:
     t, r = n["totals"], n["reached"]
     file_of = {b["repo"]: b["path"].rsplit("/", 1)[-1]
@@ -324,6 +387,7 @@ def page_data(d: dict, n: dict) -> dict:
         "finding": {"missed_unreached": n["missed_unreached"], "reached_caught": r["caught"],
                     "reached_changed": r["changed"]},
         "diff": n["diff"],
+        "lint": {k: v for k, v in n["lint"].items() if k != "kinds"},
         "kinds": [{k: x[k] for k in ("kind", "planted", "caught", "missed", "none")} for x in n["kinds"]],
         "books": [{"repo": b["repo"], "file": file_of[b["repo"]], "checks": b["checks"], "formulas": b["formulas"],
                    "covered": b["covered"], "planted": b["planted"], "changed": b["changed"], "caught": b["caught"],
