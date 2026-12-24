@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>excel-twin: find the mistakes hiding in a spreadsheet</title>
+<meta name="description" content="Drop an .xlsx in your browser and see the formula that does not match its neighbours, the number typed over a formula, the total that stops a row short, and the formula each cell should probably hold. Free and open source; nothing is uploaded.">
+<link rel="canonical" href="https://d0m3n1c0x.github.io/excel-twin/">
+<meta property="og:title" content="excel-twin: find the mistakes hiding in a spreadsheet">
+<meta property="og:description" content="Every cell that breaks the pattern of its block, with the formula it should probably hold. In your browser, Python, CI and git.">
+<meta property="og:image" content="https://d0m3n1c0x.github.io/excel-twin/og.png">
+<meta property="og:url" content="https://d0m3n1c0x.github.io/excel-twin/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/brand/metro/fonts/cabin-web.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Cabin;src:url("/brand/metro/fonts/cabin-web.woff2") format("woff2");font-weight:400 700;font-display:swap}
+:root{--ink:#14181d;--ink2:#1c222a;--line:#2c3540;--mute:#8b97a5;--soft:#c3ccd6;--paper:#f5f6f8;--coral:#FF7A70;--coral-ink:#c2392f;--yellow:#F2B41B;--white:#fff}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ink);color:var(--white);font:400 18px/1.6 Cabin,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit}
+a:focus-visible,button:focus-visible,video:focus-visible,li:focus-visible{outline:3px solid var(--yellow);outline-offset:3px;border-radius:4px}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.86em}
+.wrap{max-width:1120px;margin:0 auto;padding:0 28px}
+/* the track: the brand's metro line, here the line excel-twin walks along a row */
+.track{position:relative;height:4px;background:var(--white);border-radius:2px;margin:0 0 56px}
+.track::after{content:"";position:absolute;left:0;top:-8px;width:20px;height:20px;border-radius:50%;background:var(--ink);border:4px solid var(--white)}
+header.top{display:flex;align-items:center;justify-content:space-between;padding:26px 0 22px}
+.brand{font-weight:700;font-size:22px;letter-spacing:-.01em;text-decoration:none}
+nav a{color:var(--soft);text-decoration:none;margin-left:22px;font-size:16px}
+nav a:hover{color:var(--white)}
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:56px;align-items:center;padding-bottom:80px}
+h1{font-size:clamp(40px,5.6vw,68px);line-height:1.02;letter-spacing:-.025em;margin:0 0 26px;font-weight:700;max-width:12ch}
+.lead{font-size:20px;line-height:1.55;color:var(--soft);max-width:34em;margin:0 0 34px}
+.actions{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.btn{display:inline-block;padding:14px 22px;border-radius:999px;font-weight:700;font-size:17px;text-decoration:none;border:2px solid var(--white)}
+.btn.main{background:var(--white);color:var(--ink)}
+.btn.main:hover{background:var(--coral);border-color:var(--coral)}
+.btn.alt:hover{border-color:var(--coral);color:var(--coral)}
+.private{margin:22px 0 0;color:var(--mute);font-size:15px}
+figure{margin:0}
+.grid{width:100%;height:auto;display:block}
+.grid rect{transition:opacity .2s}
+.grid.focus rect{opacity:.35}
+.grid.focus rect.on{opacity:1}
+.board{background:var(--ink2);border-radius:18px;padding:26px}
+.board figcaption{margin-top:18px;color:var(--mute);font-size:15px;line-height:1.5}
+.board figcaption code{color:var(--soft);white-space:nowrap}
+.slips{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}
+.slips li{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:baseline;padding:8px 10px;border-radius:10px;cursor:default;font-size:15px;color:var(--soft)}
+.slips li:hover,.slips li:focus-visible{background:var(--line)}
+.slips b{color:var(--coral);font-weight:700}
+@media (prefers-reduced-motion:no-preference){
+  .grid rect.m{animation:find 1.4s ease-out .5s both}
+  @keyframes find{0%{fill:#3b4a5c}55%{fill:#3b4a5c}70%{fill:#ff9d95}100%{fill:#FF7A70}}
+}
+section{padding:88px 0}
+section.light{background:var(--paper);color:var(--ink)}
+h2{font-size:clamp(30px,3.6vw,42px);line-height:1.1;letter-spacing:-.02em;margin:0 0 18px;font-weight:700;max-width:22ch}
+.intro{max-width:40em;color:#4a5563;margin:0 0 40px}
+section:not(.light) .intro{color:var(--soft)}
+video{width:100%;display:block;border-radius:14px;background:#000;aspect-ratio:16/9}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th{text-align:left;font-weight:700;color:#4a5563;padding:0 14px 12px 0;font-size:15px}
+td{padding:16px 14px 16px 0;border-top:1px solid #dde1e7;vertical-align:top}
+td.cell{font-weight:700;white-space:nowrap}
+td code{background:#fff;border:1px solid #dde1e7;border-radius:6px;padding:2px 6px;white-space:nowrap}
+td.fix code{border-color:#9fd5b5;background:#effaf3;color:#11653a}
+td .why{display:block;color:#4a5563;font-size:15px;margin-top:4px}
+.note{margin:26px 0 0;color:#4a5563;font-size:16px;max-width:46em}
+.note span{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--yellow);margin-right:8px;vertical-align:-1px}
+.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 48px}
+.ways>div,.hero>div,.board{min-width:0}
+.ways h3{font-size:22px;margin:0 0 8px;letter-spacing:-.01em}
+.ways p{margin:0 0 14px;color:var(--soft);font-size:17px}
+pre{margin:0;background:var(--ink2);border:1px solid var(--line);border-radius:12px;padding:16px 18px;overflow-x:auto;color:var(--white);line-height:1.55}
+pre .c{color:var(--mute)}
+.numbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;margin:8px 0 34px}
+.numbers p{margin:0;font-size:17px;color:#4a5563}
+.numbers strong{display:block;font-size:44px;line-height:1.05;letter-spacing:-.02em;color:var(--ink);margin-bottom:8px}
+.limits{max-width:44em;color:#4a5563;margin:0}
+footer{padding:44px 0 60px;color:var(--mute);font-size:15px}
+footer p{margin:0 0 6px}
+@media (max-width:860px){
+  .hero{grid-template-columns:1fr;gap:40px}
+  .ways,.numbers{grid-template-columns:1fr}
+  nav a.hide{display:none}
+  section{padding:64px 0}
+  thead{display:none}
+  tr{display:block;border-top:1px solid #dde1e7;padding:14px 0}
+  td{display:block;border:0;padding:4px 0}
+  td code{white-space:normal;word-break:break-all}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="./">excel-twin</a>
+    <nav><a class="hide" href="#how">How to use it</a><a class="hide" href="#measured">Measured</a><a href="https://github.com/D0M3N1C0X/excel-twin">GitHub</a></nav>
+  </header>
+  <div class="track" aria-hidden="true"></div>
+  <main>
+  <div class="hero">
+    <div>
+      <h1>Spreadsheets break where nobody looks.</h1>
+      <p class="lead">excel-twin reads a workbook the way a careful reviewer would, every block of copied formulas cell by cell. It shows the formula that differs from its neighbours, the number typed over a formula, the total that stops a row short, and the formula each of those cells should probably hold.</p>
+      <div class="actions">
+        <a class="btn main" href="tool/">Check a workbook in your browser</a>
+        <a class="btn alt" href="https://github.com/D0M3N1C0X/excel-twin">View the code</a>
+      </div>
+      <p class="private">Your file is read inside the page and never uploaded. Free and open source.</p>
+    </div>
+    <figure class="board">
+      <svg class="grid" viewBox="0 0 438 438" role="img" aria-label="Map of the sales plan example: 194 formulas, three cells in red that break their pattern, one row in yellow with a growth rate typed into its formulas"><rect x="0" y="0" width="22" height="22" rx="3" fill="#262e38"/><rect x="390" y="26" width="22" height="22" rx="3" fill="#262e38"/><rect x="416" y="26" width="22" height="22" rx="3" fill="#262e38"/><rect x="0" y="52" width="22" height="22" rx="3" fill="#262e38"/><rect x="26" y="52" width="22" height="22" rx="3" fill="#262e38"/><rect x="52" y="52" width="22" height="22" rx="3" fill="#59697c"/><rect x="78" y="52" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="104" y="52" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="130" y="52" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="156" y="52" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="182" y="52" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="208" y="52" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="234" y="52" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="260" y="52" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="286" y="52" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="312" y="52" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="338" y="52" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="364" y="52" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="390" y="52" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="416" y="52" width="22" height="22" rx="3" fill="#59697c"/><rect x="0" y="78" width="22" height="22" rx="3" fill="#262e38"/><rect x="26" y="78" width="22" height="22" rx="3" fill="#262e38"/><rect x="52" y="78" width="22" height="22" rx="3" fill="#59697c"/><rect x="78" y="78" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="104" y="78" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="130" y="78" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="156" y="78" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="182" y="78" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="208" y="78" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="234" y="78" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="260" y="78" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="286" y="78" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="312" y="78" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="338" y="78" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="364" y="78" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="390" y="78" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="0" y="104" width="22" height="22" rx="3" fill="#262e38"/><rect x="26" y="104" width="22" height="22" rx="3" fill="#262e38"/><rect x="52" y="104" width="22" height="22" rx="3" fill="#59697c"/><rect x="78" y="104" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="104" y="104" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="130" y="104" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="156" y="104" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="182" y="104" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="208" y="104" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="234" y="104" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="260" y="104" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="286" y="104" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="312" y="104" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="338" y="104" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="364" y="104" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="390" y="104" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="0" y="130" width="22" height="22" rx="3" fill="#262e38"/><rect x="26" y="130" width="22" height="22" rx="3" fill="#262e38"/><rect x="52" y="130" width="22" height="22" rx="3" fill="#59697c"/><rect x="78" y="130" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="104" y="130" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="130" y="130" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="156" y="130" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="182" y="130" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="208" y="130" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="234" y="130" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="260" y="130" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="286" y="130" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="312" y="130" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="338" y="130" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="364" y="130" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="390" y="130" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="0" y="156" width="22" height="22" rx="3" fill="#262e38"/><rect x="26" y="156" width="22" height="22" rx="3" fill="#262e38"/><rect x="52" y="156" width="22" height="22" rx="3" fill="#59697c"/><rect x="78" y="156" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="104" y="156" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="130" y="156" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="156" y="156" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="182" y="156" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="208" y="156" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="234" y="156" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="260" y="156" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="286" y="156" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="312" y="156" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="338" y="156" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="364" y="156" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="390" y="156" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="0" y="182" width="22" height="22" rx="3" fill="#262e38"/><rect x="26" y="182" width="22" height="22" rx="3" fill="#262e38"/><rect x="52" y="182" width="22" height="22" rx="3" fill="#59697c"/><rect x="78" y="182" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="104" y="182" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="130" y="182" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="156" y="182" width="22" height="22" rx="3" fill="#3b4a5c"/><rect class="m" x="182" y="182" width="22" height="22" rx="3" fill="#FF7A70"/><rect x="208" y="182" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="234" y="182" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="260" y="182" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="286" y="182" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="312" y="182" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="338" y="182" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="364" y="182" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="390" y="182" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="0" y="208" width="22" height="22" rx="3" fill="#262e38"/><rect x="26" y="208" width="22" height="22" rx="3" fill="#262e38"/><rect x="52" y="208" width="22" height="22" rx="3" fill="#59697c"/><rect x="78" y="208" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="104" y="208" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="130" y="208" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="156" y="208" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="182" y="208" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="208" y="208" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="234" y="208" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="260" y="208" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="286" y="208" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="312" y="208" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="338" y="208" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="364" y="208" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="390" y="208" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="0" y="234" width="22" height="22" rx="3" fill="#262e38"/><rect x="26" y="234" width="22" height="22" rx="3" fill="#262e38"/><rect x="52" y="234" width="22" height="22" rx="3" fill="#59697c"/><rect x="78" y="234" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="104" y="234" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="130" y="234" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="156" y="234" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="182" y="234" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="208" y="234" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="234" y="234" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="260" y="234" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="286" y="234" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="312" y="234" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="338" y="234" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="364" y="234" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="390" y="234" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="0" y="260" width="22" height="22" rx="3" fill="#262e38"/><rect x="26" y="260" width="22" height="22" rx="3" fill="#262e38"/><rect x="52" y="260" width="22" height="22" rx="3" fill="#59697c"/><rect x="78" y="260" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="104" y="260" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="130" y="260" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="156" y="260" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="182" y="260" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="208" y="260" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="234" y="260" width="22" height="22" rx="3" fill="#3b4a5c"/><rect class="m" x="260" y="260" width="22" height="22" rx="3" fill="#FF7A70"/><rect x="286" y="260" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="312" y="260" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="338" y="260" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="364" y="260" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="390" y="260" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="0" y="286" width="22" height="22" rx="3" fill="#262e38"/><rect x="26" y="286" width="22" height="22" rx="3" fill="#262e38"/><rect x="52" y="286" width="22" height="22" rx="3" fill="#59697c"/><rect x="78" y="286" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="104" y="286" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="130" y="286" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="156" y="286" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="182" y="286" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="208" y="286" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="234" y="286" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="260" y="286" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="286" y="286" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="312" y="286" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="338" y="286" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="364" y="286" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="390" y="286" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="0" y="312" width="22" height="22" rx="3" fill="#262e38"/><rect x="26" y="312" width="22" height="22" rx="3" fill="#262e38"/><rect x="52" y="312" width="22" height="22" rx="3" fill="#59697c"/><rect x="78" y="312" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="104" y="312" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="130" y="312" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="156" y="312" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="182" y="312" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="208" y="312" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="234" y="312" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="260" y="312" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="286" y="312" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="312" y="312" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="338" y="312" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="364" y="312" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="390" y="312" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="0" y="338" width="22" height="22" rx="3" fill="#262e38"/><rect x="26" y="338" width="22" height="22" rx="3" fill="#262e38"/><rect x="52" y="338" width="22" height="22" rx="3" fill="#59697c"/><rect x="78" y="338" width="22" height="22" rx="3" fill="#F2B41B"/><rect x="104" y="338" width="22" height="22" rx="3" fill="#F2B41B"/><rect x="130" y="338" width="22" height="22" rx="3" fill="#F2B41B"/><rect x="156" y="338" width="22" height="22" rx="3" fill="#F2B41B"/><rect x="182" y="338" width="22" height="22" rx="3" fill="#F2B41B"/><rect x="208" y="338" width="22" height="22" rx="3" fill="#F2B41B"/><rect x="234" y="338" width="22" height="22" rx="3" fill="#F2B41B"/><rect x="260" y="338" width="22" height="22" rx="3" fill="#F2B41B"/><rect x="286" y="338" width="22" height="22" rx="3" fill="#F2B41B"/><rect x="312" y="338" width="22" height="22" rx="3" fill="#F2B41B"/><rect x="338" y="338" width="22" height="22" rx="3" fill="#F2B41B"/><rect x="364" y="338" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="390" y="338" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="0" y="364" width="22" height="22" rx="3" fill="#262e38"/><rect x="26" y="364" width="22" height="22" rx="3" fill="#262e38"/><rect x="52" y="364" width="22" height="22" rx="3" fill="#59697c"/><rect x="78" y="364" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="104" y="364" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="130" y="364" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="156" y="364" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="182" y="364" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="208" y="364" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="234" y="364" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="260" y="364" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="286" y="364" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="312" y="364" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="338" y="364" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="364" y="364" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="390" y="364" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="0" y="390" width="22" height="22" rx="3" fill="#262e38"/><rect x="26" y="390" width="22" height="22" rx="3" fill="#262e38"/><rect x="52" y="390" width="22" height="22" rx="3" fill="#59697c"/><rect x="78" y="390" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="104" y="390" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="130" y="390" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="156" y="390" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="182" y="390" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="208" y="390" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="234" y="390" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="260" y="390" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="286" y="390" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="312" y="390" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="338" y="390" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="364" y="390" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="390" y="390" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="0" y="416" width="22" height="22" rx="3" fill="#262e38"/><rect x="52" y="416" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="78" y="416" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="104" y="416" width="22" height="22" rx="3" fill="#3b4a5c"/><rect class="m" x="130" y="416" width="22" height="22" rx="3" fill="#FF7A70"/><rect x="156" y="416" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="182" y="416" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="208" y="416" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="234" y="416" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="260" y="416" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="286" y="416" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="312" y="416" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="338" y="416" width="22" height="22" rx="3" fill="#3b4a5c"/><rect x="364" y="416" width="22" height="22" rx="3" fill="#3b4a5c"/></svg>
+      <ul class="slips" aria-label="The three slips in this plan">
+        <li tabindex="0" data-cell="8,8"><b>H8</b><span>reads the line above: copied from the wrong row</span></li>
+        <li tabindex="0" data-cell="11,11"><b>K11</b><span>a number typed over its formula</span></li>
+        <li tabindex="0" data-cell="17,6"><b>F17</b><span>April's total leaves out the last line</span></li>
+      </ul>
+      <figcaption>The sales plan that <code>excel-twin example --plan</code> writes, one square per cell: 194 formulas, three slips in red, and a growth rate typed into one row in yellow.</figcaption>
+    </figure>
+  </div>
+  </main>
+</div>
+
+<section class="light" aria-labelledby="see">
+  <div class="wrap">
+    <h2 id="see">What it finds in that plan</h2>
+    <p class="intro">No setup, no second file, no model to compare with: the pattern around each cell is enough. Each finding comes with the formula the cell should probably hold, filled in the way Excel would fill it.</p>
+    <table>
+      <thead><tr><th>Cell</th><th>What is wrong</th><th>It holds</th><th>Probably</th></tr></thead>
+      <tbody>
+        <tr><td class="cell">H8</td><td>Differs from the formula above<span class="why">The cell grows the line above it, not its own: a copy from the wrong row.</span></td><td><code>=ROUND(G7*(1+$Q$3),0)</code></td><td class="fix"><code>=ROUND(G8*(1+$Q$3),0)</code></td></tr>
+        <tr><td class="cell">K11</td><td>A number among formulas<span class="why">Right today, wrong as soon as January or the rate changes.</span></td><td><code>6151</code></td><td class="fix"><code>=ROUND(J11*(1+$Q$3),0)</code></td></tr>
+        <tr><td class="cell">F17</td><td>Total leaves out F16<span class="why">One line is missing from April, and from the year with it.</span></td><td><code>=SUM(F3:F15)</code></td><td class="fix"><code>=SUM(F3:F16)</code></td></tr>
+      </tbody>
+    </table>
+    <p class="note"><span aria-hidden="true"></span>Row 14 grows by <code>1.02</code> typed into eleven formulas instead of reading the rate in Q3. That is listed as a note, not a mistake: it may be on purpose, but nobody will update it.</p>
+  </div>
+</section>
+
+<section aria-labelledby="watch">
+  <div class="wrap">
+    <h2 id="watch">The same plan, in the browser</h2>
+    <p class="intro">Drop the file, read the findings, copy a fix, look at the map, download a report for whoever owns the workbook.</p>
+    <video src="demo.mp4" poster="demo-poster.jpg" controls muted playsinline preload="none" aria-label="A 19-second recording of the demo: the sales plan is dropped in, three likely mistakes are listed with their fixes, the map of the sheet shows them in red, and a report is downloaded."></video>
+  </div>
+</section>
+
+<section aria-labelledby="how" id="how">
+  <div class="wrap">
+    <h2>Use it where the workbook lives</h2>
+    <p class="intro">The browser page and the Python package give the same answer on the same file: both are tested against each other on more than a thousand real workbooks.</p>
+    <div class="ways">
+      <div><h3>In the browser</h3><p>For anyone with an .xlsx. Nothing to install, nothing uploaded.</p>
+        <pre><a href="tool/">d0m3n1c0x.github.io/excel-twin/tool/</a></pre></div>
+      <div><h3>From the command line</h3><p>Lint any workbook and write a report you can email.</p>
+        <pre>pip install "excel-twin @ git+https://github.com/D0M3N1C0X/excel-twin@v0.6.0"
+excel-twin lint plan.xlsx --html report.html</pre></div>
+      <div><h3>Before every commit</h3><p>A pre-commit hook that refuses a workbook showing a likely mistake.</p>
+        <pre>- repo: https://github.com/D0M3N1C0X/excel-twin
+  rev: v0.6.0
+  hooks:
+    - id: excel-twin-lint</pre></div>
+      <div><h3>In <code>git diff</code></h3><p>See which cells changed, and spot a total pasted over its formula.</p>
+        <pre>excel-twin text --setup
+git diff model.xlsx
+<span class="c">-Payroll!G10  =ROUND(SUM(E5:G8),2)  → 70130.38</span>
+<span class="c">+Payroll!G10  70130.38</span></pre></div>
+    </div>
+  </div>
+</section>
+
+<section class="light" aria-labelledby="measured" id="measured">
+  <div class="wrap">
+    <h2>Measured, not promised</h2>
+    <p class="intro">540 known errors of seven kinds were planted one at a time in eleven real workbooks, each copy recalculated by LibreOffice. All the code and the numbers are in the repository.</p>
+    <div class="numbers">
+      <p><strong>322 of 540</strong>planted errors flagged by the lint alone, with no setup and no earlier version.</p>
+      <p><strong>0</strong>false alarms in the 445,076 formulas of the same workbooks as they are.</p>
+      <p><strong>199 of 208</strong>value-changing errors caught when a Reconciliation sheet reaches the formula.</p>
+    </div>
+    <p class="limits">What it cannot see: a block that is wrong in the same way all the way through. For that, put the numbers your Python model computes in a Reconciliation sheet next to live formulas, and let <code>excel-twin check</code> recalculate and compare them. <a href="https://github.com/D0M3N1C0X/excel-twin/blob/main/study/REPORT.md">Read the study</a>.</p>
+  </div>
+</section>
+
+<div class="wrap">
+  <footer>
+    <p>excel-twin is open source under the MIT licence, made by <a href="https://d0m3n1c0x.github.io/">Domenico Perroni</a>.</p>
+    <p><a href="https://github.com/D0M3N1C0X/excel-twin/issues/new/choose">Report a workbook it gets wrong</a></p>
+  </footer>
+</div>
+<script>
+// Pointing at a slip lights its square on the map
+const grid = document.querySelector(".grid"), cells = [...grid.querySelectorAll("rect")];
+const at = (r, c) => cells.find((x) => +x.getAttribute("x") === (c - 1) * 26 && +x.getAttribute("y") === (r - 1) * 26);
+for (const li of document.querySelectorAll(".slips li")) {
+  const [r, c] = li.dataset.cell.split(",").map(Number), sq = at(r, c);
+  const on = () => { grid.classList.add("focus"); sq?.classList.add("on"); };
+  const off = () => { grid.classList.remove("focus"); sq?.classList.remove("on"); };
+  li.addEventListener("mouseenter", on); li.addEventListener("mouseleave", off);
+  li.addEventListener("focus", on); li.addEventListener("blur", off);
+}
+</script>
+</body>
+</html>

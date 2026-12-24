@@ -346,7 +346,9 @@ export function lint(formulas, values) {
     return references(formulas.get(k), sheet).some((a) => a.sheet === sheet
       && (axis === 0 ? a.col1 <= c && c <= a.col2 : a.row1 <= r && r <= a.row2));
   };
-  for (const [id, line] of lines) {
+  // columns before rows, as in lint.py, so a cell out of pattern both ways is reported against the cell above it
+  const byAxis = [...lines].sort((a, b) => Number(a[0].split("\t")[1]) - Number(b[0].split("\t")[1]));
+  for (const [id, line] of byAxis) {
     const axis = Number(id.split("\t")[1]);
     for (const [i, k] of line) {
       const d = form(line, i - 1);
@@ -453,15 +455,27 @@ export function reportData(book, found, file, lang = "en", version = VERSION) {
 
 // Lint.note_groups: the numbers typed in formulas, one entry per run of cells in a column with the same numbers.
 export function noteGroups(notes) {
-  const out = [], runs = new Map();
-  const close = (run) => out.push({ sheet: run.sheet, cells: run.n === 1 ? run.first : `${run.first}:${columnLetters(run.col)}${run.last}`, n: run.n, typed: run.typed, formula: run.formula, row: run.row, col: run.col });
+  // Like Lint.note_groups: runs down a column first, then the cells left alone joined along their row.
+  const down = [], open = new Map();
   for (const x of notes) {
-    const [col, row] = cellOf(x.cell), typed = x.typed.join(", "), k = `${x.sheet}\t${col}\t${typed}`, run = runs.get(k);
-    if (run && run.last === row - 1) { run.last = row; run.n += 1; continue; }
-    if (run) close(run);
-    runs.set(k, { sheet: x.sheet, col, row, first: x.cell, last: row, n: 1, typed, formula: x.formula });
+    const [col, row] = cellOf(x.cell), typed = x.typed.join(", "), k = `${x.sheet}\t${col}\t${typed}`, run = open.get(k);
+    if (run && run.row2 === row - 1) { run.row2 = row; continue; }
+    const fresh = { sheet: x.sheet, typed, col1: col, row1: row, col2: col, row2: row, formula: x.formula };
+    open.set(k, fresh);
+    down.push(fresh);
   }
-  for (const run of runs.values()) close(run);
+  const key = (r) => [r.sheet, r.typed, r.row1, r.col1];
+  const cmp = (a, b) => { const x = key(a), y = key(b); for (let i = 0; i < 4; i++) { if (x[i] < y[i]) return -1; if (x[i] > y[i]) return 1; } return 0; };
+  const across = [];
+  for (const x of down.filter((r) => r.row1 === r.row2).sort(cmp)) {
+    const last = across[across.length - 1];
+    if (last && last.sheet === x.sheet && last.typed === x.typed && last.row1 === x.row1 && last.col2 === x.col1 - 1) last.col2 = x.col1;
+    else across.push(x);
+  }
+  const out = [...down.filter((r) => r.row1 !== r.row2), ...across].map((r) => {
+    const a = `${columnLetters(r.col1)}${r.row1}`, b = `${columnLetters(r.col2)}${r.row2}`;
+    return { sheet: r.sheet, cells: a === b ? a : `${a}:${b}`, n: (r.row2 - r.row1 + 1) * (r.col2 - r.col1 + 1), typed: r.typed, formula: r.formula, row: r.row1, col: r.col1 };
+  });
   out.sort((a, b) => (a.sheet < b.sheet ? -1 : a.sheet > b.sheet ? 1 : a.row - b.row || a.col - b.col));
   return out.map(({ row, col, ...g }) => g);
 }

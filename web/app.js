@@ -45,11 +45,12 @@ const dict = {
     d_pasted: "Pasted as a value", d_overwritten: "Typed over", d_cleared: "Deleted", d_changed: "Formula edited",
     d_added: "Formula added", d_inputs: "Input changed", hCell: "Cell", hWhat: "What happened", hBefore: "Before", hAfter: "After",
     openTitle: "Open a workbook",
-    openSub: "An .xlsx with a Reconciliation sheet: one row per figure, the Python value in column D, a live formula in E, a match column in G.",
+    openSub: "Any .xlsx. If it carries a Reconciliation sheet (one row per figure: the Python value in column D, a live formula in E, a match column in G), every figure is also checked.",
     dropTitle: "Choose a workbook or drop it here", dropSub: ".xlsx saved by Excel, LibreOffice or Google Sheets",
     openExample: "Open the example", examplePick: "{repo} · {checks} checks",
+    exPlan: "A sales plan with three slips in it (no Reconciliation sheet)",
     exBroken: "A small payroll with one formula typed wrong", exGood: "The same payroll, correct",
-    exampleNote: "The payroll is the one “excel-twin example” writes; the others are the eleven workbooks of this portfolio. All were recalculated by LibreOffice when this page was published.",
+    exampleNote: "The sales plan and the payroll are the ones “excel-twin example” writes; the others are the eleven workbooks of this portfolio. All were recalculated by LibreOffice when this page was published.",
     advanced: "The sheet has another layout", oSheet: "Sheet", oSheetHint: "Found by name when left empty", oFirst: "First row",
     oItem: "Item column", oWb: "Formula column", oMatch: "Match column", oYes: "Word for a match", oYesHint: "Read from the sheet when left empty",
     reading: "Reading {name}…", loaded: "{name}: {sheets}, {formulas}.", nSheets: "{n} sheets", nSheets1: "1 sheet", nFormulas: "{n} formulas", nFormulas1: "1 formula",
@@ -151,11 +152,12 @@ const dict = {
     d_pasted: "Incollata come valore", d_overwritten: "Sovrascritta", d_cleared: "Cancellata", d_changed: "Formula modificata",
     d_added: "Formula aggiunta", d_inputs: "Input cambiato", hCell: "Cella", hWhat: "Cosa è successo", hBefore: "Prima", hAfter: "Dopo",
     openTitle: "Apri un workbook",
-    openSub: "Un .xlsx con un foglio di riconciliazione: una riga per cifra, il valore Python in colonna D, una formula viva in E, una colonna di confronto in G.",
+    openSub: "Qualsiasi .xlsx. Se ha un foglio di riconciliazione (una riga per cifra: il valore Python in colonna D, una formula viva in E, una colonna di confronto in G), viene controllata anche ogni cifra.",
     dropTitle: "Scegli un workbook o trascinalo qui", dropSub: ".xlsx salvato da Excel, LibreOffice o Google Fogli",
     openExample: "Apri l'esempio", examplePick: "{repo} · {checks} controlli",
+    exPlan: "Un piano vendite con tre sviste (senza foglio di riconciliazione)",
     exBroken: "Un piccolo cedolino con una formula sbagliata", exGood: "Lo stesso cedolino, corretto",
-    exampleNote: "Il cedolino è quello che scrive “excel-twin example”; gli altri sono gli undici workbook di questo portfolio. Tutti ricalcolati da LibreOffice quando la pagina è stata pubblicata.",
+    exampleNote: "Il piano vendite e il cedolino sono quelli che scrive “excel-twin example”; gli altri sono gli undici workbook di questo portfolio. Tutti ricalcolati da LibreOffice quando la pagina è stata pubblicata.",
     advanced: "Il foglio ha un'altra struttura", oSheet: "Foglio", oSheetHint: "Se vuoto, cercato per nome", oFirst: "Prima riga",
     oItem: "Colonna della voce", oWb: "Colonna della formula", oMatch: "Colonna del confronto", oYes: "Parola per «uguale»", oYesHint: "Se vuota, letta dal foglio",
     reading: "Leggo {name}…", loaded: "{name}: {sheets}, {formulas}.", nSheets: "{n} fogli", nSheets1: "1 foglio", nFormulas: "{n} formule", nFormulas1: "1 formula",
@@ -609,7 +611,7 @@ drop.addEventListener("drop", async (e) => {
 function fillExamples() {
   const sel = $("example");
   const keep = sel.value;
-  sel.innerHTML = [["payroll_broken.xlsx", t("exBroken")], ["payroll.xlsx", t("exGood")]]
+  sel.innerHTML = [["sales_plan.xlsx", t("exPlan")], ["payroll_broken.xlsx", t("exBroken")], ["payroll.xlsx", t("exGood")]]
     .map(([f, label]) => `<option value="${f}">${esc(label)}</option>`).join("") + (study?.books ?? []).map((b) => `<option value="${esc(b.file)}">${esc(t("examplePick", { repo: b.repo, checks: i18n.number(b.checks) }))}</option>`).join("");
   if (keep) sel.value = keep;
 }

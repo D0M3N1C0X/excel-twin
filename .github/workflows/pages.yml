@@ -41,12 +41,9 @@ jobs:
           mkdir -p site/tool
           cp -R web/* site/tool/
           cp site-assets/og.png site/og.png
-          # the root sends visitors to the demo; the README stays the project's front page on GitHub
-          cat > site/index.html <<'HTML'
-          <!doctype html><meta charset="utf-8"><title>excel-twin</title>
-          <meta http-equiv="refresh" content="0; url=tool/"><link rel="canonical" href="tool/">
-          <a href="tool/">excel-twin in the browser</a>
-          HTML
+          # the front page and its recording (the font comes from the portfolio site, on the same origin)
+          cp landing/index.html site/index.html
+          cp site-assets/demo.mp4 site-assets/demo-poster.jpg site/
 
       - name: Recalculate the example workbooks
         run: |
@@ -54,6 +51,7 @@ jobs:
           # the small payroll `excel-twin example` writes, right and with one formula wrong
           mkdir -p build && excel-twin example build/payroll.xlsx && excel-twin example build/payroll_broken.xlsx --break
           excel-twin recalc build/payroll.xlsx site/tool/examples && excel-twin recalc build/payroll_broken.xlsx site/tool/examples
+          excel-twin example build/sales_plan.xlsx --plan && excel-twin recalc build/sales_plan.xlsx site/tool/examples
           # the same payroll with its total pasted as a value, for "Compare two versions"
           python -c "from pathlib import Path; from excel_twin import diff, mutate; p = Path('site/tool/examples/payroll.xlsx'); mutate.plant(p, p.with_name('payroll_pasted.xlsx'), 'Payroll', 'G10', diff.read(p)[('Payroll', 'G10')].shown)"
 
