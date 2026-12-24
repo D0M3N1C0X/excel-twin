@@ -310,14 +310,14 @@ export function typedNumbers(formula) {
 
 
 // formulas, values: Maps key -> "=..." / value, as readBook gives them. Returns { findings: [{ sheet, cell, kind,
-// detail }], formulas, mistakes, notes, counts, ok }, in sheet, kind, row, column order.
+// detail, fix }], formulas, mistakes, notes, counts, ok }, in sheet, kind, row, column order.
 export function lint(formulas, values) {
   const rel = new Map();
   for (const [k, f] of formulas) { const [c, r] = cellOf(split(k)[1]); rel.set(k, relativeFormula(f, c, r)); }
   const found = new Map();
   // each finding also carries its parts, for a page that words it in another language: formula, other (the
   // neighbour's formula), axis (0 above, 1 to the left), value, left (cells a total leaves out), typed (numbers)
-  const add = (k, kind, detail, parts = {}) => { const id = `${k}\t${kind}`; if (!found.has(id)) { const [sheet, cell] = split(k); found.set(id, { sheet, cell, kind, detail, formula: formulas.get(k) ?? null, ...parts }); } };
+  const add = (k, kind, detail, parts = {}) => { const id = `${k}\t${kind}`; if (!found.has(id)) { const [sheet, cell] = split(k); found.set(id, { sheet, cell, kind, detail, formula: formulas.get(k) ?? null, fix: "", ...parts }); } };
   const filled = new Set(formulas.keys());
   for (const [k, v] of values) if (v != null && v !== "") filled.add(k);
   const lines = new Map();
@@ -329,6 +329,12 @@ export function lint(formulas, values) {
     }
   }
   const form = (line, i) => { const k = line.get(i); return k ? rel.get(k) ?? null : null; };
+  // lint.copy_of: the neighbour's formula filled into this cell, if it lands on the neighbour's pattern
+  const copyOf = (other, k) => {
+    const [c0, r0] = cellOf(split(other)[1]), [c1, r1] = cellOf(split(k)[1]);
+    const f = shiftFormula(formulas.get(other), r1 - r0, c1 - c0);
+    return /[A-Z]0(?!\d)|[A-Z]{4}\d/.test(f.replace(STRING, '""')) || relativeFormula(f, c1, r1) !== rel.get(other) ? "" : f;
+  };
   const copiedAcross = (k, axis) => {
     const [sheet, ref] = split(k), [c, r] = cellOf(ref);
     const [line, i] = axis === 0 ? [lines.get(`${sheet}\t1\t${r}`), c] : [lines.get(`${sheet}\t0\t${c}`), r];
@@ -350,11 +356,11 @@ export function lint(formulas, values) {
         if (rel.get(k) !== d && !SUBTOTAL.test(formulas.get(k)) && !copiedAcross(k, axis)
           && !(readsLine(k, axis) && !readsLine(line.get(i - 1), axis))) {
           add(k, "inconsistent", `${formulas.get(k)}, where the cell ${NEXT[axis]} holds ${formulas.get(line.get(i - 1))}`,
-            { other: formulas.get(line.get(i - 1)), axis });
+            { other: formulas.get(line.get(i - 1)), axis, fix: copyOf(line.get(i - 1), k) });
         }
       } else if (isNumber(values.get(k))) {
         add(k, "pasted", `${values.get(k)}, where the cell ${NEXT[axis]} holds ${formulas.get(line.get(i - 1))}`,
-          { other: formulas.get(line.get(i - 1)), axis, value: values.get(k) });
+          { other: formulas.get(line.get(i - 1)), axis, value: values.get(k), fix: copyOf(line.get(i - 1), k) });
       }
     }
   }
@@ -374,7 +380,9 @@ export function lint(formulas, values) {
     if (gap.every((g) => (rel.has(g) && rel.get(g) === rel.get(last))
       || (!rel.has(last) && !rel.has(g) && isNumber(values.get(g)) && isNumber(values.get(last))))) {
       const left = gap.length === 1 ? split(gap[0])[1] : `${split(gap[0])[1]}:${split(gap.at(-1))[1]}`;
-      add(k, "short_total", `${f} leaves out ${left}`, { left });
+      const [, dc, , dr] = /^(\$?)([A-Z]{1,3})(\$?)(\d+)$/.exec(m[2]), [lc, lr] = cellOf(split(gap.at(-1))[1]);
+      const at = m.index + m[0].lastIndexOf(m[2]);
+      add(k, "short_total", `${f} leaves out ${left}`, { left, fix: f.slice(0, at) + dc + columnLetters(lc) + dr + lr + f.slice(at + m[2].length) });
     }
   }
   for (const [k, f] of formulas) {
@@ -395,4 +403,71 @@ export function lint(formulas, values) {
   const mistakes = findings.filter((x) => MISTAKES.includes(x.kind)), notes = findings.filter((x) => !MISTAKES.includes(x.kind));
   const counts = Object.fromEntries(LINT_KINDS.map((k) => [k, findings.filter((x) => x.kind === k).length]));
   return { findings, formulas: formulas.size, mistakes, notes, counts, ok: !mistakes.length };
+}
+
+// ---- the report to send (excel_twin.report) ----------------------------------------------------------------
+export const VERSION = "0.6.0";
+const CELL_KINDS = ["mistake", "note", "formula", "number", "text"];
+const shownValue = (v) => String(v);
+
+// The content of the HTML report, built exactly as report.data in Python builds it (same keys, same order), so the
+// page and the package write the same bytes for the same workbook. book: readBook's result; found: lint(...).
+export function reportData(book, found, file, lang = "en", version = VERSION) {
+  const names = new Map(book.sheetNames.map((n) => [n.toUpperCase(), n]));
+  const name = (s) => names.get(s) ?? s;
+  const marks = new Map();
+  for (const x of found.findings) {
+    const k = key(x.sheet, x.cell);
+    marks.set(k, MISTAKES.includes(x.kind) ? 0 : marks.get(k) ?? 1);
+  }
+  const cells = new Map();
+  const put = (k, kind) => {
+    const [s, ref] = split(k), [c, r] = cellOf(ref);
+    if (!cells.has(s)) cells.set(s, new Map());
+    cells.get(s).set(r * 20000 + c, [r, c, marks.get(k) ?? kind]);
+  };
+  for (const [k, v] of book.values) if (!book.formulas.has(k) && v != null && v !== "") put(k, isNumber(v) ? 3 : 4);
+  for (const k of book.formulas.keys()) put(k, 2);
+  const order = [...names.keys(), ...[...cells.keys()].filter((s) => !names.has(s)).sort()];
+  const sheets = [];
+  for (const s of order) {
+    const grid = cells.get(s);
+    if (!grid || !grid.size) continue;
+    const runs = [];
+    for (const [r, c, kind] of [...grid.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+      const last = runs.at(-1);
+      if (last && last[0] === r && last[1] + last[2] === c && last[3] === kind) last[2] += 1;
+      else runs.push([r, c, 1, kind]);
+    }
+    let rows = 0, cols = 0;      // a loop, not Math.max(...cells): a long sheet would overflow the call stack
+    for (const [r, c] of grid.values()) { if (r > rows) rows = r; if (c > cols) cols = c; }
+    sheets.push({ name: name(s), rows, cols,
+      mistakes: found.mistakes.filter((x) => x.sheet === s).length, notes: found.notes.filter((x) => x.sheet === s).length, runs });
+  }
+  const findings = found.mistakes.map((x) => ({ sheet: name(x.sheet), cell: x.cell, kind: x.kind, axis: x.axis ?? 0,
+    here: x.kind === "pasted" ? shownValue(x.value) : x.formula ?? "", other: x.other ?? "", left: x.left ?? "",
+    value: x.kind === "error" ? String(x.value) : "", fix: x.fix ?? "" }));
+  return { file, lang, version, formulas: found.formulas, mistakes: found.mistakes.length, notes: found.notes.length,
+    sheets, findings, groups: noteGroups(found.notes).map((g) => ({ sheet: name(g.sheet), cells: g.cells, n: g.n, typed: g.typed, formula: g.formula })) };
+}
+
+// Lint.note_groups: the numbers typed in formulas, one entry per run of cells in a column with the same numbers.
+export function noteGroups(notes) {
+  const out = [], runs = new Map();
+  const close = (run) => out.push({ sheet: run.sheet, cells: run.n === 1 ? run.first : `${run.first}:${columnLetters(run.col)}${run.last}`, n: run.n, typed: run.typed, formula: run.formula, row: run.row, col: run.col });
+  for (const x of notes) {
+    const [col, row] = cellOf(x.cell), typed = x.typed.join(", "), k = `${x.sheet}\t${col}\t${typed}`, run = runs.get(k);
+    if (run && run.last === row - 1) { run.last = row; run.n += 1; continue; }
+    if (run) close(run);
+    runs.set(k, { sheet: x.sheet, col, row, first: x.cell, last: row, n: 1, typed, formula: x.formula });
+  }
+  for (const run of runs.values()) close(run);
+  out.sort((a, b) => (a.sheet < b.sheet ? -1 : a.sheet > b.sheet ? 1 : a.row - b.row || a.col - b.col));
+  return out.map(({ row, col, ...g }) => g);
+}
+
+// The report page: the template (web/report.html, the same file as src/excel_twin/report.html) with the data in it.
+export function reportHtml(template, data) {
+  const json = JSON.stringify(data).replaceAll("<", "\\u003c").replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
+  return template.replace("__EXCEL_TWIN_REPORT__", () => json);
 }

@@ -2,7 +2,7 @@ import { createI18n } from "./design/i18n.js";
 import { writeXlsx } from "./design/xlsx.js";
 import { download } from "./design/table.js";
 import { readBook } from "./book.js";
-import { check, columnLetters, columnNumber, coverage, detectLayout, DEFAULT_LAYOUT, diffBooks, excelRound, lint, LOST, MISTAKES, naiveRound, split } from "./engine.js";
+import { check, columnLetters, columnNumber, coverage, detectLayout, DEFAULT_LAYOUT, diffBooks, excelRound, lint, LOST, MISTAKES, naiveRound, reportData, reportHtml, split } from "./engine.js";
 
 const dict = {
   en: {
@@ -18,7 +18,9 @@ const dict = {
     lintOkTitle: "No likely mistake in {formulas}",
     lintScanSub: "No Reconciliation sheet, so no figure is compared with a model: these are the mistakes the workbook shows by itself. Add a Reconciliation sheet (below) to check every figure.",
     kMistakes: "Likely mistakes", kTyped: "Numbers in formulas",
-    hProblem: "Problem", hHere: "This cell", hNext: "The cell next to it",
+    hProblem: "Problem", hHere: "This cell", hNext: "The cell next to it", hFix: "Probably",
+    copy: "Copy", copied: "Copied", report: "Download the report (HTML)",
+    reportNote: "One file with the mistakes, their likely fix and a map of each sheet, to send to whoever owns the workbook. It opens in any browser, offline.",
     p_inconsistent0: "Differs from the formula above", p_inconsistent1: "Differs from the formula to the left",
     p_pasted0: "A number among formulas", p_pasted1: "A number among formulas", p_short_total: "Total leaves out {left}",
     p_error: "Formula error",
@@ -122,7 +124,9 @@ const dict = {
     lintOkTitle: "Nessun probabile errore in {formulas}",
     lintScanSub: "Non c'è un foglio di riconciliazione, quindi nessuna cifra viene confrontata con un modello: questi sono gli errori che il foglio mostra da solo. Aggiungi un foglio di riconciliazione (qui sotto) per controllare ogni cifra.",
     kMistakes: "Probabili errori", kTyped: "Numeri nelle formule",
-    hProblem: "Problema", hHere: "Questa cella", hNext: "La cella accanto",
+    hProblem: "Problema", hHere: "Questa cella", hNext: "La cella accanto", hFix: "Probabilmente",
+    copy: "Copia", copied: "Copiata", report: "Scarica il rapporto (HTML)",
+    reportNote: "Un solo file con gli errori, la correzione probabile e la mappa di ogni foglio, da mandare a chi gestisce il foglio. Si apre in qualsiasi browser, anche offline.",
     p_inconsistent0: "Diversa dalla formula sopra", p_inconsistent1: "Diversa dalla formula a sinistra",
     p_pasted0: "Un numero tra le formule", p_pasted1: "Un numero tra le formule", p_short_total: "Il totale lascia fuori {left}",
     p_error: "Errore di formula",
@@ -370,11 +374,12 @@ function problem(x) {
 function renderLint(names) {
   const L = result.lint;
   const rows = L.mistakes.filter((x) => x.kind !== "error");      // formula errors have their own card
-  const head = `<thead><tr><th class="l">${t("hSheet")}</th><th class="l">${t("hCell")}</th><th class="l">${t("hProblem")}</th><th class="l">${t("hHere")}</th><th class="l">${t("hNext")}</th></tr></thead>`;
+  const head = `<thead><tr><th class="l">${t("hSheet")}</th><th class="l">${t("hCell")}</th><th class="l">${t("hProblem")}</th><th class="l">${t("hHere")}</th><th class="l">${t("hNext")}</th><th class="l">${t("hFix")}</th></tr></thead>`;
   $("lint").innerHTML = rows.length ? head + "<tbody>" + rows.slice(0, showLint).map((x) => {
     const here = x.kind === "pasted" ? fmt(x.value) : x.formula;
     return `<tr data-cell="${esc(x.sheet)}\t${esc(x.cell)}"><td class="l">${esc(names.get(x.sheet) ?? x.sheet)}</td><td class="l">${esc(x.cell)}</td>`
-      + `<td class="l"><span class="tag is-bad">${esc(problem(x))}</span></td><td class="f">${esc(here)}</td><td class="f">${esc(x.other ?? "")}</td></tr>`;
+      + `<td class="l"><span class="tag is-bad">${esc(problem(x))}</span></td><td class="f">${esc(here)}</td><td class="f">${esc(x.other ?? "")}</td>`
+      + `<td class="l">${x.fix ? `<span class="fix"><code>${esc(x.fix)}</code><button type="button" class="s-btn is-small copy-fix" data-fix="${esc(x.fix)}">${esc(t("copy"))}</button></span>` : ""}</td></tr>`;
   }).join("") + "</tbody>" : `<tbody><tr><td class="l">${esc(t("lintNone"))}</td></tr></tbody>`;
   $("more-lint").hidden = rows.length <= showLint;
   const groups = groupNotes(L.notes);
@@ -529,6 +534,19 @@ $("more-rows").addEventListener("click", () => { showRows += PAGE * 4; render();
 $("more-lint").addEventListener("click", () => { showLint += PAGE * 4; render(); });
 $("map-sheet").addEventListener("change", (e) => { mapSheet = e.target.value; render(); });
 $("map-png").addEventListener("click", () => { if (mapState) exportMap(); });
+$("lint").addEventListener("click", async (ev) => {
+  const b = ev.target.closest(".copy-fix");
+  if (!b) return;
+  ev.stopPropagation();
+  try { await navigator.clipboard.writeText(b.dataset.fix); b.textContent = t("copied"); } catch { /* the formula stays selectable */ }
+});
+let reportTemplate = null;
+$("lint-report").addEventListener("click", async () => {
+  if (!book || !result?.lint) return;
+  reportTemplate ??= await fetch("report.html").then((r) => r.text());
+  const page = reportHtml(reportTemplate, reportData(book.data, result.lint, book.name, i18n.lang));
+  download(new TextEncoder().encode(page), `${book.name.replace(/\.xls[xm]$/i, "")}-report.html`, "text/html");
+});
 $("map").addEventListener("mousemove", (ev) => {
   const ref = cellAt(ev), tip = $("map-tip"), x = ref && mapState.cells.get(ref);
   if (!x) { tip.hidden = true; return; }

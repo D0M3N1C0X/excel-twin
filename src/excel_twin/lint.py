@@ -12,7 +12,9 @@ so ``lint`` reads every formula in relative form (R1C1: "three columns to the le
   not a mistake: ``Lint.ok`` stays true.
 
 Every rule needs the pattern on both sides of the cell, so the first and last cell of a block (often a total or a
-header) are never flagged. The same rules are in web/engine.js, checked in CI against this module.
+header) are never flagged. Where the pattern says what the cell should hold, the finding carries it as ``fix``: the
+formula of the cell above (or to the left) copied into this one, or the total with its range run on to the cell before
+it. The same rules are in web/engine.js, checked in CI against this module.
 """
 from __future__ import annotations
 
@@ -90,6 +92,50 @@ def relative(formula: str, col: int, row: int) -> str:
     return re.sub(r'"(\d+)"', lambda m: strings[int(m.group(1))], out)
 
 
+_MOVE = re.compile(r"(\$?)([A-Z]{1,3})(\$?)(\d*)")
+_LAST_ROW, _LAST_COL = 1_048_576, 16_384
+
+
+def shift(formula: str, rows: int, cols: int) -> str | None:
+    """The formula copied ``rows`` down and ``cols`` right, the way Excel fills it: every reference without a $ moves,
+    sheet names and text stay. None when a reference would leave the sheet."""
+    pieces = _STRING.split(formula)
+    texts = _STRING.findall(formula)
+    out: list[str] = []
+
+    def move(ref: str) -> str:
+        if ref.lstrip("$").isdigit():                      # a whole row
+            if ref.startswith("$"):
+                return ref
+            n = int(ref) + rows
+            if not 1 <= n <= _LAST_ROW:
+                raise ValueError(ref)
+            return str(n)
+        m = _MOVE.fullmatch(ref)
+        if not m:
+            return ref
+        dc, letters, dr, row = m.groups()
+        c = column_number(letters) + (0 if dc else cols)
+        r = int(row) + (0 if dr else rows) if row else None
+        if not 1 <= c <= _LAST_COL or (r is not None and not 1 <= r <= _LAST_ROW):
+            raise ValueError(ref)
+        return f"{dc}{column_letters(c)}{dr}{'' if r is None else r}"
+
+    def ref(m: re.Match[str]) -> str:
+        head = f"{m.group('sheet')}!" if m.group("sheet") else ""
+        b = m.group("b")
+        return head + move(m.group("a")) + (f":{move(b)}" if b else "")
+
+    try:
+        for i, piece in enumerate(pieces):
+            out.append(REFERENCE.sub(ref, piece))
+            if i < len(texts):
+                out.append(texts[i])
+    except ValueError:
+        return None
+    return "".join(out)
+
+
 def family(formula: str) -> str:
     """The formula with every number taken out of its references, so =A5*$B$5 and =A6*$B$6 read the same."""
     text = _STRING.sub('""', formula)
@@ -114,6 +160,9 @@ class Finding:
     cell: str
     kind: str       # one of KINDS
     detail: str     # what the cell holds, or the rows left out
+    fix: str = ""   # what the cell should probably hold, when the pattern around it says so
+    other: str = ""  # the formula of the cell next to it, for a cell that breaks its block
+    axis: int = 0    # that cell is above (0) or to the left (1)
 
 
 @dataclass
@@ -144,11 +193,16 @@ class Lint:
     def _name(self, sheet: str) -> str:
         return self.sheet_names.get(sheet, sheet)
 
-    def grouped_notes(self) -> list[tuple[str, str, int, str]]:
+    def note_groups(self) -> list[tuple[str, str, int, str, str]]:
         """The numbers typed in formulas, one entry per run of cells in a column with the same numbers (a copied
-        formula is one entry, not forty): (sheet, first:last cell, cells, numbers)."""
-        out: list[tuple[str, str, int, str]] = []
+        formula is one entry, not forty): (sheet, first:last cell, cells, numbers, formula of the first cell)."""
+        out: list[tuple[str, str, int, str, str]] = []
         runs: dict[tuple[str, int, str], tuple[str, int, int, str]] = {}      # -> (first, last row, count, example)
+
+        def close(k: tuple[str, int, str], run: tuple[str, int, int, str]) -> None:
+            first, last, n, formula = run
+            out.append((k[0], first if n == 1 else f"{first}:{column_letters(k[1])}{last}", n, k[2], formula))
+
         for f in self.notes:
             col, row = split(f.cell)
             typed, _, formula = f.detail.partition(" in ")
@@ -158,19 +212,20 @@ class Lint:
                 runs[k] = (run[0], row, run[2] + 1, run[3])
             else:
                 if run:
-                    out.append(self._run(k, run))
+                    close(k, run)
                 runs[k] = (f.cell, row, 1, formula)
-        out.extend(self._run(k, run) for k, run in runs.items())
+        for k, run in runs.items():
+            close(k, run)
         return sorted(out, key=lambda r: (r[0], split(r[1].split(":")[0])[::-1]))
 
-    @staticmethod
-    def _run(k: tuple[str, int, str], run: tuple[str, int, int, str]) -> tuple[str, str, int, str]:
-        first, last, n, formula = run
-        cells = first if n == 1 else f"{first}:{column_letters(k[1])}{last}"
-        return (k[0], cells, n, f"{k[2]} in {formula}" + (" (and the cells below)" if n > 1 else ""))
+    def grouped_notes(self) -> list[tuple[str, str, int, str]]:
+        """``note_groups`` as text: (sheet, first:last cell, cells, "numbers in formula")."""
+        return [(s, cells, n, f"{typed} in {formula}" + (" (and the cells below)" if n > 1 else ""))
+                for s, cells, n, typed, formula in self.note_groups()]
 
     def lines(self, notes: bool = True) -> list[str]:
-        out = [f"{self._name(f.sheet)}!{f.cell}  {LABELS[f.kind]}: {f.detail}" for f in self.mistakes]
+        out = [f"{self._name(f.sheet)}!{f.cell}  {LABELS[f.kind]}: {f.detail}"
+               + (f"; probably {f.fix}" if f.fix else "") for f in self.mistakes]
         if notes:
             out += [f"{self._name(s)}!{cells}  {LABELS['hardcoded']}: {d}" for s, cells, _, d in self.grouped_notes()]
         return out
@@ -193,9 +248,9 @@ class Lint:
         rows = self.mistakes[:limit]
         if not rows:
             return head
-        table = "\n| Cell | Problem | Detail |\n|---|---|---|\n" + "".join(
-            f"| `{self._name(f.sheet)}!{f.cell}` | {LABELS[f.kind]} | {f.detail.replace('|', chr(92) + '|')} |\n"
-            for f in rows)
+        table = "\n| Cell | Problem | Detail | Probably |\n|---|---|---|---|\n" + "".join(
+            f"| `{self._name(f.sheet)}!{f.cell}` | {LABELS[f.kind]} | {_cell(f.detail)} | "
+            f"{f'`{_cell(f.fix)}`' if f.fix else ''} |\n" for f in rows)
         more = f"\n…and {len(self.mistakes) - limit} more.\n" if len(self.mistakes) > limit else ""
         return head + table + more
 
@@ -210,6 +265,11 @@ LABELS = {
 
 
 NEXT = ("above", "to the left")
+
+
+def _cell(text: str) -> str:
+    """Text for a Markdown table cell."""
+    return text.replace("|", "\\|").replace("`", "'")
 
 
 def _shown(v: object) -> str:
@@ -242,8 +302,14 @@ def lint(formulas: Formulas, values: Values, sheet_names: Mapping[str, str] | No
         rel[key] = relative(f, col, row)
     found: dict[tuple[str, str, str], Finding] = {}
 
-    def add(key: tuple[str, str], kind: str, detail: str) -> None:
-        found.setdefault((key[0], key[1], kind), Finding(key[0], key[1], kind, detail))
+    def add(key: tuple[str, str], kind: str, detail: str, fix: str = "", other: str = "", axis: int = 0) -> None:
+        found.setdefault((key[0], key[1], kind), Finding(key[0], key[1], kind, detail, fix, other, axis))
+
+    def copy_of(other: tuple[str, str], key: tuple[str, str]) -> str:
+        """The neighbour's formula filled into this cell, if it lands on the neighbour's pattern."""
+        (c0, r0), (c1, r1) = split(other[1]), split(key[1])
+        f = shift(formulas[other], r1 - r0, c1 - c0)
+        return f if f is not None and relative(f, c1, r1) == rel[other] else ""
 
     filled = set(formulas) | {k for k, v in values.items() if v is not None and v != ""}
     lines = _lines(filled)
@@ -277,9 +343,11 @@ def lint(formulas: Formulas, values: Values, sheet_names: Mapping[str, str] | No
             if k in rel:
                 if (rel[k] != d and not _SUBTOTAL.match(formulas[k]) and not copied_across(k, axis)
                         and not (reads_line(k, axis) and not reads_line(line[i - 1], axis))):
-                    add(k, "inconsistent", f"{formulas[k]}, where the cell {NEXT[axis]} holds {formulas[line[i - 1]]}")
+                    add(k, "inconsistent", f"{formulas[k]}, where the cell {NEXT[axis]} holds {formulas[line[i - 1]]}",
+                        copy_of(line[i - 1], k), formulas[line[i - 1]], axis)
             elif _is_number(values.get(k)):
-                add(k, "pasted", f"{_shown(values[k])}, where the cell {NEXT[axis]} holds {formulas[line[i - 1]]}")
+                add(k, "pasted", f"{_shown(values[k])}, where the cell {NEXT[axis]} holds {formulas[line[i - 1]]}",
+                    copy_of(line[i - 1], k), formulas[line[i - 1]], axis)
     for key, f in formulas.items():
         m = _SUMS.match(f)
         if not m:
@@ -299,7 +367,12 @@ def lint(formulas: Formulas, values: Values, sheet_names: Mapping[str, str] | No
         if all((g in rel and rel[g] == rel.get(last)) or (last not in rel and g not in rel and _is_number(values.get(g))
                and _is_number(values.get(last))) for g in gap):
             left = gap[0][1] if len(gap) == 1 else f"{gap[0][1]}:{gap[-1][1]}"
-            add(key, "short_total", f"{f} leaves out {left}")
+            end = _MOVE.fullmatch(m.group("b"))
+            assert end is not None
+            dc, letters, dr, _ = end.groups()
+            last_col, last_row = split(gap[-1][1])
+            new_end = f"{dc}{column_letters(last_col)}{dr}{last_row}"
+            add(key, "short_total", f"{f} leaves out {left}", f[:m.start("b")] + new_end + f[m.end("b"):])
     for key in formulas:
         v = values.get(key)
         if isinstance(v, str) and v.startswith(ERRORS):
@@ -318,12 +391,19 @@ def lint(formulas: Formulas, values: Values, sheet_names: Mapping[str, str] | No
     return Lint(sorted(found.values(), key=place), len(formulas), names)
 
 
-def lint_file(path: Path) -> Lint:
-    """``lint`` on a saved workbook: its formulas and the values it last calculated."""
+def read(path: Path) -> tuple[Formulas, dict[tuple[str, str], object], dict[str, str]]:
+    """A saved workbook as ``lint`` reads it: formulas, the values it last calculated, and the sheet names as written,
+    in workbook order."""
     from ._cells import load
     wb = load(path, read_only=True)
     try:
         names = {ws.title.upper(): ws.title for ws in wb.worksheets}
     finally:
         wb.close()
-    return lint(formulas_from_file(path), values_from_saved(path), names)
+    return formulas_from_file(path), values_from_saved(path), names
+
+
+def lint_file(path: Path) -> Lint:
+    """``lint`` on a saved workbook: its formulas and the values it last calculated."""
+    formulas, values, names = read(path)
+    return lint(formulas, values, names)

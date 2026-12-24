@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.6.0 — 2026-12-24
+
+- Every likely mistake now comes with the formula the cell should probably hold (`Finding.fix`): the formula of the
+  cell above or to the left filled into this one, the way Excel fills it (`lint.shift`), or a short total with its
+  range run on to the cell before it. A fix is offered only when it lands exactly on the pattern of the block. The
+  demo shows it with a copy button.
+- `excel-twin lint BOOK --html report.html [--lang it]` (`excel_twin.report`): the lint as one HTML file to send, with
+  the mistakes and their fix, a map of each sheet and the numbers typed in formulas. It loads nothing from outside,
+  works offline, prints, and opens in English or Italian. The demo downloads the same file: the template is shared
+  (`src/excel_twin/report.html`, copied to `web/`) and CI checks that page and package write the same content.
+- `excel-twin text BOOK` (`excel_twin.text`): a workbook as text, one line per cell, and `excel-twin text --setup` to
+  make `git diff` use it, so a diff shows which cells changed instead of "Binary files differ".
+- Checked on the 1,244 workbooks of the reader test of 0.4.1 and the eleven of the study: Python and the page agree on
+  every finding and every fix of the 1,238 both read, and write the same report for 1,233 of them; in the other five
+  a date cell has another colour on the map. That check found a page bug, fixed here: the report of a sheet with
+  tens of thousands of cells overflowed the browser's call stack.
+
+
 ## 0.5.0 — 2026-12-23
 
 - `excel-twin lint BOOK ...` (`excel_twin.lint`): the mistakes any workbook shows by itself, with no Reconciliation

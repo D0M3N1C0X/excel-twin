@@ -1,8 +1,8 @@
 """
 Writes tests/fixtures/lint/vectors.json, which tests/js/check_engine.mjs replays with web/engine.js: the relative form,
-the family and the typed numbers of the 880 portfolio formulas in js_vectors.json (each read as if it sat in a cell
-picked by a fixed seed), and every finding of tests/fixtures/lint/mistakes.xlsx. tests/test_lint.py checks offline
-that the file still agrees with the package.
+the family, the typed numbers and a shifted copy of the 880 portfolio formulas in js_vectors.json (each read as if it
+sat in a cell picked by a fixed seed), and every finding of tests/fixtures/lint/mistakes.xlsx with the content of its
+report. tests/test_lint.py and tests/test_report.py check offline that the file still agrees with the package.
 
     python tests/lint_vectors.py
 """
@@ -10,7 +10,7 @@ import json
 import random
 from pathlib import Path
 
-from excel_twin import lint
+from excel_twin import lint, report
 
 HERE = Path(__file__).resolve().parent
 FIXTURES = HERE / "fixtures"
@@ -25,19 +25,27 @@ def formula_cases() -> list[dict]:
     out = []
     for c in [r["formula"] for r in refs] + extra:
         col, row = rng.randint(1, 60), rng.randint(1, 400)
+        rows, cols = rng.randint(-3, 9), rng.randint(-3, 9)
         out.append({"formula": c, "col": col, "row": row, "relative": lint.relative(c, col, row),
-                    "family": lint.family(c), "numbers": lint.numbers(c)})
+                    "family": lint.family(c), "numbers": lint.numbers(c),
+                    "shift": [rows, cols, lint.shift(c, rows, cols)]})
     return out
 
 
 def findings() -> list[list[str]]:
     result = lint.lint_file(FIXTURES / "lint" / "mistakes.xlsx")
-    return [[f.sheet, f.cell, f.kind] for f in result.findings]
+    return [[f.sheet, f.cell, f.kind, f.fix] for f in result.findings]
+
+
+def report_data() -> dict:
+    path = FIXTURES / "lint" / "mistakes.xlsx"
+    formulas, values, names = lint.read(path)
+    return report.data(lint.lint(formulas, values, names), formulas, values, path.name, "it")
 
 
 def main() -> int:
     data = {"_note": "Written by tests/lint_vectors.py; replayed by tests/js/check_engine.mjs.",
-            "formulas": formula_cases(), "mistakes": findings()}
+            "formulas": formula_cases(), "mistakes": findings(), "report": report_data()}
     (FIXTURES / "lint" / "vectors.json").write_text(json.dumps(data, ensure_ascii=False, indent=0) + "\n",
                                                     encoding="utf-8")
     print(f"{len(data['formulas'])} formulas, {len(data['mistakes'])} findings")
