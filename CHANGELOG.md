@@ -1,7 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 — 2026-12-24
 
+- The lint was tried on 1,154 workbooks other people made (`study/field.py`; public collections, not copied here) and
+  changed for what was plainly intended: a running series (dates, counters) may restart anywhere, arithmetic on typed
+  numbers is not a pattern, a form that comes back four times in its line is a pattern of its own, and a formula
+  holding `#REF!` is an error, not a neighbour to follow. On the study's 540 planted errors the results are the same.
+- Formula errors are grouped: one formula copied down a column with the same error is one mistake with its `copies`,
+  and cells in error only because a cell they read is are counted (`Lint.inherited`) instead of listed.
+- The GitHub Action has a `mode`: `lint` finds the likely mistakes in any workbook, with annotations and a summary and
+  without LibreOffice; `check` stays the default; `both` runs the two. `lint-fails: "false"` reports without failing.
+  From the command line, `excel-twin lint --github` prints the same annotations.
+- An article on the study, with charts, at <https://d0m3n1c0x.github.io/excel-twin/study/>, written from
+  `study/results/` like the report.
 - `excel-twin example plan.xlsx --plan` writes a monthly sales plan with no Reconciliation sheet and three slips
   planted where a reviewer would not look (a formula copied from the wrong row, a month typed over its formula, a
   total one line short), plus a growth rate typed into one row. It is the first example in the demo, the one in the

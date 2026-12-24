@@ -309,6 +309,46 @@ export function typedNumbers(formula) {
 }
 
 
+const REPEATED = 4;
+const SERIES = [/^=\+?R\[-1\]C\[0\](\s*[+-]\s*\d+(\.\d+)?)?\s*$/, /^=\+?R\[0\]C\[-1\](\s*[+-]\s*\d+(\.\d+)?)?\s*$/];
+const ARITHMETIC = /^=[\d\s.,+\-*/%()^]*$/;
+const isError = (v) => typeof v === "string" && ERRORS.some((e) => v.startsWith(e));
+
+// lint._errors: the formulas in error, one list per copied formula and value, and how many only pass an error on
+function formulaErrors(formulas, values, rel) {
+  const bad = [...formulas.keys()].filter((k) => isError(values.get(k))), rows = new Map();
+  for (const [k, v] of values) {
+    if (!isError(v)) continue;
+    const [sheet, ref] = split(k), [c, r] = cellOf(ref);
+    if (!rows.has(sheet)) rows.set(sheet, new Map());
+    if (!rows.get(sheet).has(c)) rows.get(sheet).set(c, []);
+    rows.get(sheet).get(c).push(r);
+  }
+  for (const cols of rows.values()) for (const r of cols.values()) r.sort((a, b) => a - b);
+  const readsError = (k) => {
+    const [sheet, ref] = split(k), [c0, r0] = cellOf(ref);
+    for (const a of references(formulas.get(k), sheet)) {
+      for (const [c, r] of rows.get(a.sheet) ?? []) {
+        if (c < a.col1 || c > a.col2) continue;
+        let lo = 0, hi = r.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (r[mid] < a.row1) lo = mid + 1; else hi = mid; }
+        if (lo < r.length && r[lo] <= a.row2 && !(a.sheet === sheet && c === c0 && r[lo] === r0 && (lo + 1 === r.length || r[lo + 1] > a.row2))) return true;
+      }
+    }
+    return false;
+  };
+  let roots = bad.filter((k) => !readsError(k));
+  if (!roots.length) roots = bad;
+  const at = new Map(roots.map((k) => { const [s, ref] = split(k), [c, r] = cellOf(ref); return [k, [s, r, c]]; }));
+  const order = [...roots].sort((x, y) => { const a = at.get(x), b = at.get(y); return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1] || a[2] - b[2]; });
+  const groups = new Map();
+  for (const k of order) {
+    const id = `${at.get(k)[0]}\t${rel.get(k)}\t${values.get(k)}`;
+    if (groups.has(id)) groups.get(id).push(k); else groups.set(id, [k]);
+  }
+  return [[...groups.values()], bad.length - roots.length];
+}
+
 // formulas, values: Maps key -> "=..." / value, as readBook gives them. Returns { findings: [{ sheet, cell, kind,
 // detail, fix }], formulas, mistakes, notes, counts, ok }, in sheet, kind, row, column order.
 export function lint(formulas, values) {
@@ -346,16 +386,21 @@ export function lint(formulas, values) {
     return references(formulas.get(k), sheet).some((a) => a.sheet === sheet
       && (axis === 0 ? a.col1 <= c && c <= a.col2 : a.row1 <= r && r <= a.row2));
   };
+  // lint.cut_off: the neighbour's formula says nothing about this cell (a running series, arithmetic, a lost reference)
+  const cutOff = (k, other, axis) => (SERIES[axis].test(rel.get(other)) && (!rel.has(k) || SERIES[axis].test(rel.get(k))))
+    || ARITHMETIC.test(formulas.get(other)) || formulas.get(other).includes("#REF!");
   // columns before rows, as in lint.py, so a cell out of pattern both ways is reported against the cell above it
   const byAxis = [...lines].sort((a, b) => Number(a[0].split("\t")[1]) - Number(b[0].split("\t")[1]));
   for (const [id, line] of byAxis) {
-    const axis = Number(id.split("\t")[1]);
+    const axis = Number(id.split("\t")[1]), forms = new Map();
+    for (const k of line.values()) if (rel.has(k)) forms.set(rel.get(k), (forms.get(rel.get(k)) ?? 0) + 1);
     for (const [i, k] of line) {
       const d = form(line, i - 1);
       if (d == null || form(line, i + 1) !== d) continue;
       if (form(line, i - 2) !== d && form(line, i + 2) !== d) continue;
+      if (cutOff(k, line.get(i - 1), axis)) continue;
       if (rel.has(k)) {
-        if (rel.get(k) !== d && !SUBTOTAL.test(formulas.get(k)) && !copiedAcross(k, axis)
+        if (rel.get(k) !== d && forms.get(rel.get(k)) < REPEATED && !SUBTOTAL.test(formulas.get(k)) && !copiedAcross(k, axis)
           && !(readsLine(k, axis) && !readsLine(line.get(i - 1), axis))) {
           add(k, "inconsistent", `${formulas.get(k)}, where the cell ${NEXT[axis]} holds ${formulas.get(line.get(i - 1))}`,
             { other: formulas.get(line.get(i - 1)), axis, fix: copyOf(line.get(i - 1), k) });
@@ -387,9 +432,10 @@ export function lint(formulas, values) {
       add(k, "short_total", `${f} leaves out ${left}`, { left, fix: f.slice(0, at) + dc + columnLetters(lc) + dr + lr + f.slice(at + m[2].length) });
     }
   }
-  for (const [k, f] of formulas) {
-    const v = values.get(k);
-    if (typeof v === "string" && ERRORS.some((e) => v.startsWith(e))) add(k, "error", `${f} gives ${v}`, { value: v });
+  const [errors, inherited] = formulaErrors(formulas, values, rel);
+  for (const [first, ...rest] of errors) {
+    const v = values.get(first), more = rest.length ? ` (and ${rest.length} ${rest.length === 1 ? "copy" : "copies"})` : "";
+    add(first, "error", `${formulas.get(first)} gives ${v}${more}`, { value: v, copies: rest.map((k) => split(k)[1]) });
   }
   for (const [k, f] of formulas) {
     const typed = typedNumbers(f);
@@ -404,11 +450,11 @@ export function lint(formulas, values) {
   });
   const mistakes = findings.filter((x) => MISTAKES.includes(x.kind)), notes = findings.filter((x) => !MISTAKES.includes(x.kind));
   const counts = Object.fromEntries(LINT_KINDS.map((k) => [k, findings.filter((x) => x.kind === k).length]));
-  return { findings, formulas: formulas.size, mistakes, notes, counts, ok: !mistakes.length };
+  return { findings, formulas: formulas.size, mistakes, notes, counts, inherited, ok: !mistakes.length };
 }
 
 // ---- the report to send (excel_twin.report) ----------------------------------------------------------------
-export const VERSION = "0.6.0";
+export const VERSION = "0.7.0";
 const CELL_KINDS = ["mistake", "note", "formula", "number", "text"];
 const shownValue = (v) => String(v);
 
@@ -421,6 +467,7 @@ export function reportData(book, found, file, lang = "en", version = VERSION) {
   for (const x of found.findings) {
     const k = key(x.sheet, x.cell);
     marks.set(k, MISTAKES.includes(x.kind) ? 0 : marks.get(k) ?? 1);
+    for (const c of x.copies ?? []) marks.set(key(x.sheet, c), 0);
   }
   const cells = new Map();
   const put = (k, kind) => {
@@ -448,9 +495,9 @@ export function reportData(book, found, file, lang = "en", version = VERSION) {
   }
   const findings = found.mistakes.map((x) => ({ sheet: name(x.sheet), cell: x.cell, kind: x.kind, axis: x.axis ?? 0,
     here: x.kind === "pasted" ? shownValue(x.value) : x.formula ?? "", other: x.other ?? "", left: x.left ?? "",
-    value: x.kind === "error" ? String(x.value) : "", fix: x.fix ?? "" }));
+    value: x.kind === "error" ? String(x.value) : "", fix: x.fix ?? "", copies: x.copies?.length ?? 0 }));
   return { file, lang, version, formulas: found.formulas, mistakes: found.mistakes.length, notes: found.notes.length,
-    sheets, findings, groups: noteGroups(found.notes).map((g) => ({ sheet: name(g.sheet), cells: g.cells, n: g.n, typed: g.typed, formula: g.formula })) };
+    inherited: found.inherited, sheets, findings, groups: noteGroups(found.notes).map((g) => ({ sheet: name(g.sheet), cells: g.cells, n: g.n, typed: g.typed, formula: g.formula })) };
 }
 
 // Lint.note_groups: the numbers typed in formulas, one entry per run of cells in a column with the same numbers.

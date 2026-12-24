@@ -42,7 +42,7 @@ jobs:
           cp -R web/* site/tool/
           cp site-assets/og.png site/og.png
           # the front page and its recording (the font comes from the portfolio site, on the same origin)
-          cp landing/index.html site/index.html
+          cp -R landing/. site/
           cp site-assets/demo.mp4 site-assets/demo-poster.jpg site/
 
       - name: Recalculate the example workbooks

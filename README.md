@@ -99,12 +99,17 @@ copies of one formula, a total that stops a row short, and every formula error. 
 through, and gave **no false alarm in the 445,076 formulas** of the eleven workbooks as they are
 ([study](study/REPORT.md#a-third-check-the-workbook-on-its-own)).
 
+On 1,154 workbooks other people made, 530 of them with formulas, it points at 141 cells in 37 workbooks and stays quiet
+on the rest. Among them: a total of open orders that leaves out the last order, and 26 formulas nudged by a small typed
+number, most likely to make the rounding agree. **[Read the whole story](https://d0m3n1c0x.github.io/excel-twin/study/)**,
+with its charts and its limits.
+
 ## Use
 
 ### Any workbook, no setup
 
 ```bash
-pip install "excel-twin[formulas] @ git+https://github.com/D0M3N1C0X/excel-twin@v0.6.0"
+pip install "excel-twin[formulas] @ git+https://github.com/D0M3N1C0X/excel-twin@v0.7.0"
 excel-twin lint model.xlsx              # likely mistakes, cell by cell; exit code 1 when there are any
 excel-twin lint model.xlsx --notes      # also the numbers typed inside formulas (=B3*1.22), grouped by block
 excel-twin lint model.xlsx --html report.html   # the same as one page to send, with a map of each sheet
@@ -206,7 +211,7 @@ excel-twin diff deliverables/*.xlsx --git                # the same, against the
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/D0M3N1C0X/excel-twin
-  rev: v0.6.0
+  rev: v0.7.0
   hooks:
     - id: excel-twin-diff      # refuses a commit in which a workbook lost a formula
     - id: excel-twin-lint      # refuses a commit in which a workbook shows a likely mistake
@@ -214,15 +219,30 @@ excel-twin diff deliverables/*.xlsx --git                # the same, against the
 
 ### On every push, as a GitHub Action
 
+For any workbook in the repository, with nothing to prepare:
+
 ```yaml
-- uses: D0M3N1C0X/excel-twin@v0.6.0
+- uses: D0M3N1C0X/excel-twin@v0.7.0
+  with:
+    workbooks: "**/*.xlsx"
+    mode: lint
+    lint-fails: "false"          # optional: report the likely mistakes without failing the job
+```
+
+Each likely mistake becomes an annotation on the run, with the formula the cell should probably hold.
+
+For workbooks with a Reconciliation sheet:
+
+```yaml
+- uses: D0M3N1C0X/excel-twin@v0.7.0
   with:
     workbooks: deliverables/*.xlsx
     min-coverage: "0.9"          # optional
 ```
 
-It recalculates each workbook with LibreOffice (or `engine: formulas`, no install), fails the job on a mismatch or a
-formula error, and writes the result to the job summary. Inputs: `workbooks`, `sheet`, `yes`, `item-col`, `engine`,
+This recalculates each workbook with LibreOffice (or `engine: formulas`, no install), fails the job on a mismatch or a
+formula error, and writes the result to the job summary. `mode: both` does the two together. Inputs: `workbooks`,
+`mode`, `lint-fails`, `sheet`, `yes`, `item-col`, `engine`,
 `min-coverage`, `python-version` ([action.yml](action.yml)).
 
 ## Used in

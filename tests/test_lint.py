@@ -157,6 +157,11 @@ def test_vectors_for_the_page_still_match() -> None:
         assert lint.numbers(c["formula"]) == c["numbers"]
         rows, cols, shifted = c["shift"]
         assert lint.shift(c["formula"], rows, cols) == shifted
+    spec = importlib.util.spec_from_file_location("lint_vectors", LINT.parents[1] / "lint_vectors.py")
+    assert spec and spec.loader
+    lint_vectors = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lint_vectors)
+    assert v["rules"] == json.loads(json.dumps(lint_vectors.rule_cases()))
     assert v["mistakes"] == [[f.sheet, f.cell, f.kind, f.fix] for f in lint.lint_file(BOOK).findings]
 
 
@@ -192,3 +197,47 @@ def test_a_row_total_is_run_on_to_the_cell_before_it() -> None:
     formulas = {("S", "F1"): "=SUM($A1:C1)"}
     [f] = lint.lint(formulas, values).mistakes
     assert (f.kind, f.fix) == ("short_total", "=SUM($A1:E1)")
+
+
+def test_a_running_series_may_restart_and_arithmetic_is_not_a_pattern() -> None:
+    dates: dict[tuple[str, str], str] = {("S", f"A{r}"): f"=A{r - 1}+1" for r in range(3, 20) if r != 10}
+    assert lint.lint(dates, {("S", "A10"): 45000}).mistakes == []               # a new month typed in a run of days
+    dates["S", "A10"] = "=A9+3"
+    assert lint.lint(dates, {}).mistakes == []                                  # the run skips a weekend
+    labels: dict[tuple[str, str], str] = {("S", f"A{r}"): f"=A{r - 1}" for r in range(3, 20) if r != 10}
+    assert lint.lint(labels, {("S", "A10"): 7}).mistakes == []
+    growth: dict[tuple[str, str], str] = {("S", f"A{r}"): f"=A{r - 1}*1.02" for r in range(3, 20) if r != 10}
+    assert [m.kind for m in lint.lint(growth, {("S", "A10"): 7}).mistakes] == ["pasted"]
+    days: dict[tuple[str, str], str] = {("S", f"A{r}"): "=-5000*31" for r in range(3, 20)}
+    days["S", "A10"] = "=-5000*30"
+    assert lint.lint(days, {}).mistakes == []
+
+
+def test_a_form_that_comes_back_is_a_pattern_of_its_own() -> None:
+    f = {("S", f"C{r}"): f"=B{r}*0.9" for r in range(2, 40)}
+    for r in (9, 17, 25):
+        f["S", f"C{r}"] = f"=B{r}*0.8"
+    assert [m.cell for m in lint.lint(f, {}).mistakes] == ["C9", "C17", "C25"]
+    f["S", "C33"] = "=B33*0.8"
+    assert lint.lint(f, {}).mistakes == []
+
+
+def test_one_copied_error_is_one_finding_and_inherited_errors_are_only_counted() -> None:
+    f = {("S", f"C{r}"): f"=A{r}/B{r}" for r in range(2, 8)} | {("S", "C9"): "=SUM(C2:C7)", ("S", "D1"): "=C9*2"}
+    v: dict[tuple[str, str], object] = {("S", c): "#DIV/0!" for c in ("C3", "C5", "C6", "C9", "D1")}
+    found = lint.lint(f, v)
+    [m] = found.of("error")
+    assert (m.cell, m.copies, found.inherited) == ("C3", ("C5", "C6"), 2)
+    assert m.detail == "=A3/B3 gives #DIV/0! (and 2 copies)"
+    circle = lint.lint({("S", "A1"): "=B1", ("S", "B1"): "=A1"}, {("S", "A1"): "#REF!", ("S", "B1"): "#REF!"})
+    assert [m.cell for m in circle.of("error")] == ["A1", "B1"] and circle.inherited == 0
+
+
+def test_annotations_for_github(tmp_path: Path, capsys) -> None:
+    from excel_twin import cli
+    assert cli.main(["lint", str(LINT / "plan.xlsx"), "--github"]) == 1
+    out = [x for x in capsys.readouterr().out.splitlines() if x.startswith("::error ")]
+    assert len(out) == 3 and "title=Plan!H8::differs from" in out[0]
+    many = lint.Lint([lint.Finding("S", f"A{r}", "error", "50%\nx") for r in range(1, 20)])
+    assert len(many.annotations("a,b.xlsx")) == 10
+    assert many.annotations("a,b.xlsx")[0] == "::error file=a%2Cb.xlsx,title=S!A1::formula error: 50%25%0Ax"

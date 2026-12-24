@@ -9,6 +9,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import article
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 KINDS = ["range_short", "ref_shift", "operator_swap", "constant_nudge", "comparison_flip", "round_dropped",
@@ -64,7 +66,8 @@ def load() -> dict:
             if k != "workbook":
                 b[k] = int(b[k])
     return {"mutants": mutants, "books": books, "sheets": sheets, "run": run, "diffs": diffs, "lints": lints,
-            "lint_books": lint_books}
+            "lint_books": lint_books,
+            "field": json.loads((HERE / "results" / "field.json").read_text(encoding="utf-8"))}
 
 
 def lint_numbers(d: dict) -> dict:
@@ -255,6 +258,9 @@ def report(d: dict, n: dict) -> str:
         "### A third check: the workbook on its own",
         "",
         *lint_section(n),
+        "### The lint on other people's workbooks",
+        "",
+        *field_section(d["field"]),
         "### By workbook",
         "",
         "| Workbook | Checks | Formulas | Reached | Planted | Changed a value | Caught | Got through |",
@@ -312,7 +318,8 @@ def report(d: dict, n: dict) -> str:
         "python study/run.py              # about an hour on four cores; writes study/results/",
         "python study/diff_run.py         # a few minutes; the same errors seen by excel-twin diff",
         "python study/lint_run.py         # a few minutes; the same errors seen by excel-twin lint",
-        "python study/report.py           # writes this file and web/study.json",
+        "python study/field.py DIR        # downloads other people's workbooks into DIR and lints them",
+        "python study/report.py           # writes this file, web/study.json and the article",
         "```",
         "",
     ]
@@ -398,12 +405,54 @@ def page_data(d: dict, n: dict) -> dict:
     }
 
 
+def field_section(f: dict) -> list[str]:
+    total = {k: sum(s[k] for s in f["sets"]) for k in ("files", "with_formulas", "formulas", "books_flagged",
+                                                       "errors", "error_cells")}
+    rows = [row(s["set"], fmt(s["files"]), s["with_formulas"], fmt(s["formulas"]), s["books_flagged"],
+                s["inconsistent"], s["pasted"], s["short_total"], s["errors"], fmt(s["error_cells"]))
+            for s in f["sets"]]
+    return [
+        f"The eleven workbooks are built by scripts. `study/field.py` lints {fmt(total['files'])} that "
+        "people made: the source files of "
+        "[Finch](https://huggingface.co/datasets/FinWorkBench/Finch) (largely from the Enron and EUSES "
+        "corpora), the reference files of [GDPval](https://huggingface.co/datasets/openai/gdpval) and the forum "
+        "workbooks of [SpreadsheetBench](https://huggingface.co/datasets/KAKA22/SpreadsheetBench). Nothing is planted, "
+        "so there is no right answer to score against, only how much the lint says and about what.",
+        "",
+        f"- **{total['with_formulas']} have formulas, {fmt(total['formulas'])} in all**; a few large files that are "
+        "versions of one another hold most of them.",
+        f"- **{f['cells']} cells in {total['books_flagged']} workbooks break the pattern around them**, "
+        f"{f['distinct']} once versions of the same file are counted once ([list](results/field.csv)). All were "
+        "read one by one: each does differ from its neighbours, some clearly on purpose. Whether "
+        "one is a mistake is for its "
+        "author to say, so no precision is claimed.",
+        f"- **{f['plugs']} of the {f['distinct']} are the neighbour's formula with a small number added at the "
+        "end**, a figure nudged by hand.",
+        f"- **{fmt(total['error_cells'])} cells in error make {total['errors']} entries**: one copied formula with one "
+        "error counts once, and a cell in error only because a cell it reads is does not count.",
+        "",
+        "| Collection | Files | With formulas | Formulas | Flagged | Differs | Typed number | Short total | "
+        "Errors | Cells in error |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        *rows,
+        "",
+        "The first run, with the rules of version 0.6.0, gave 234 such cells. Reading them led to three "
+        "rules: a running series may restart anywhere, plain arithmetic on typed numbers is not a "
+        "pattern, and a form that comes back "
+        "four times in its line is a pattern of its own. The rules were therefore tuned on these files, and the count "
+        "describes them rather than predicting a rate elsewhere. On the 540 planted errors they change nothing.",
+        "",
+    ]
+
+
 def main() -> int:
     d = load()
     n = numbers(d)
     (HERE / "REPORT.md").write_text(report(d, n), encoding="utf-8")
     (ROOT / "web" / "study.json").write_text(json.dumps(page_data(d, n), ensure_ascii=False, indent=1) + "\n",
                                              encoding="utf-8")
+    (ROOT / "landing" / "study").mkdir(exist_ok=True)
+    (ROOT / "landing" / "study" / "index.html").write_text(article.page(d, n), encoding="utf-8")
     t = n["totals"]
     print(f"{t['planted']} planted, {t['changed']} changed a value, {t['caught']} caught, {t['missed']} missed")
     return 0

@@ -7,19 +7,24 @@ so ``lint`` reads every formula in relative form (R1C1: "three columns to the le
 - ``inconsistent``: a formula that differs from the copied formula above and below it (or left and right);
 - ``pasted``: a number typed where the formulas above and below it are the same copied formula;
 - ``short_total``: a SUM in a column (or row) of numbers that stops before the cell next to it, leaving rows out;
-- ``error``: a cell whose saved value is a formula error (``#REF!``, ``#DIV/0!``, ...);
+- ``error``: a cell whose saved value is a formula error (``#REF!``, ``#DIV/0!``, ...). The same error from one copied
+  formula is one finding with its ``copies``, and a cell in error only because a cell it reads is counts in
+  ``Lint.inherited`` instead;
 - ``hardcoded``: a number typed inside a formula (``=B3*1.22``), which no reader sees and nobody updates. It is a note,
   not a mistake: ``Lint.ok`` stays true.
 
 Every rule needs the pattern on both sides of the cell, so the first and last cell of a block (often a total or a
-header) are never flagged. Where the pattern says what the cell should hold, the finding carries it as ``fix``: the
-formula of the cell above (or to the left) copied into this one, or the total with its range run on to the cell before
-it. The same rules are in web/engine.js, checked in CI against this module.
+header) are never flagged. A running series (the cell before plus one, a label repeated down) may restart anywhere,
+and a form that comes back four times in its line is a pattern of its own. Where the pattern says what the cell
+should hold, the finding carries it as ``fix``: the formula of the cell above (or to the left) copied into this one,
+or the total with its range run on to the cell before it. The same rules are in web/engine.js, checked in CI against
+this module.
 """
 from __future__ import annotations
 
 import datetime
 import re
+from bisect import bisect_left
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -163,6 +168,7 @@ class Finding:
     fix: str = ""   # what the cell should probably hold, when the pattern around it says so
     other: str = ""  # the formula of the cell next to it, for a cell that breaks its block
     axis: int = 0    # that cell is above (0) or to the left (1)
+    copies: tuple[str, ...] = ()    # the other cells where the same copied formula gives the same error
 
 
 @dataclass
@@ -170,6 +176,7 @@ class Lint:
     findings: list[Finding] = field(default_factory=list)
     formulas: int = 0
     sheet_names: dict[str, str] = field(default_factory=dict)     # upper case -> as written
+    inherited: int = 0      # cells in error only because a cell they read is: not findings of their own
 
     @property
     def mistakes(self) -> list[Finding]:
@@ -242,9 +249,21 @@ class Lint:
                  if self.notes else "no number typed in a formula"))
         for line in self.lines(notes):
             print(f"  {line}")
+        if self.inherited:
+            print(f"  ({self.inherited} more in error only because a cell they read is)")
         if self.notes and not notes:
             print("  (--notes lists the numbers typed in formulas)")
         print("No likely mistake found." if self.ok else "Likely mistakes found: look at the cells above.")
+
+    def annotations(self, path: str, limit: int = 10) -> list[str]:
+        """GitHub workflow commands, one per likely mistake, which show on the pull request's page. GitHub keeps ten
+        per step; the job summary has the rest."""
+        def esc(s: str, prop: bool = False) -> str:
+            s = s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+            return s.replace(":", "%3A").replace(",", "%2C") if prop else s
+        return [f"::error file={esc(path, True)},title={esc(f'{self._name(f.sheet)}!{f.cell}', True)}::"
+                + esc(f"{LABELS[f.kind]}: {f.detail}" + (f"; probably {f.fix}" if f.fix else ""))
+                for f in self.mistakes[:limit]]
 
     def markdown(self, title: str = "excel-twin lint", limit: int = 50) -> str:
         m = len(self.mistakes)
@@ -286,6 +305,11 @@ LABELS = {
 }
 
 
+#: a form that comes back this many times in one line is a pattern, not a slip
+REPEATED = 4
+_SERIES = (re.compile(r"=\+?R\[-1\]C\[0\](\s*[+-]\s*\d+(\.\d+)?)?\s*$"),
+           re.compile(r"=\+?R\[0\]C\[-1\](\s*[+-]\s*\d+(\.\d+)?)?\s*$"))
+_ARITHMETIC = re.compile(r"=[\d\s.,+\-*/%()^]*$")
 NEXT = ("above", "to the left")
 
 
@@ -313,6 +337,38 @@ def _lines(keys: Iterable[tuple[str, str]]) -> dict[tuple[str, int, int], dict[i
         out.setdefault((key[0], 0, col), {})[row] = key
         out.setdefault((key[0], 1, row), {})[col] = key
     return out
+
+
+def _errors(formulas: Formulas, values: Values, rel: Mapping[tuple[str, str], str]
+            ) -> tuple[list[list[tuple[str, str]]], int]:
+    """The formulas in error, one list per copied formula and error value (first cell first), and how many more cells
+    are in error only because a cell they read is. When every error reads another one (a circle), all are kept."""
+    bad = [k for k in formulas if isinstance(v := values.get(k), str) and v.startswith(ERRORS)]
+    rows: dict[str, dict[int, list[int]]] = {}
+    for k, v in values.items():
+        if isinstance(v, str) and v.startswith(ERRORS):
+            col, row = split(k[1])
+            rows.setdefault(k[0], {}).setdefault(col, []).append(row)
+    for cols in rows.values():
+        for r in cols.values():
+            r.sort()
+
+    def reads_error(key: tuple[str, str]) -> bool:
+        me = split(key[1])
+        for a in references(formulas[key], key[0]):
+            for col, r in rows.get(a.sheet, {}).items():
+                if a.col1 <= col <= a.col2:
+                    i = bisect_left(r, a.row1)
+                    if i < len(r) and r[i] <= a.row2 and not (a.sheet == key[0] and (col, r[i]) == me
+                                                              and (i + 1 == len(r) or r[i + 1] > a.row2)):
+                        return True
+        return False
+
+    roots = [k for k in bad if not reads_error(k)] or bad
+    groups: dict[tuple[str, str, str], list[tuple[str, str]]] = {}
+    for k in sorted(roots, key=lambda k: (k[0], *split(k[1])[::-1])):
+        groups.setdefault((k[0], rel[k], str(values[k])), []).append(k)
+    return list(groups.values()), len(bad) - len(roots)
 
 
 def lint(formulas: Formulas, values: Values, sheet_names: Mapping[str, str] | None = None) -> Lint:
@@ -355,17 +411,30 @@ def lint(formulas: Formulas, values: Values, sheet_names: Mapping[str, str] | No
         return any(a.sheet == key[0] and ((a.col1 <= col <= a.col2) if axis == 0 else (a.row1 <= row <= a.row2))
                    for a in references(formulas[key], key[0]))
 
+    def cut_off(key: tuple[str, str], other: tuple[str, str], axis: int) -> bool:
+        """Whether the neighbour's formula says nothing about this cell: a running series (the cell before, or the
+        cell before plus a step), which a typed number or another step restarts; plain arithmetic on typed numbers;
+        a formula that has lost its own references."""
+        return bool(_SERIES[axis].match(rel[other]) and (key not in rel or _SERIES[axis].match(rel[key]))
+                    or _ARITHMETIC.match(formulas[other]) or "#REF!" in formulas[other])
+
     # columns before rows, so that a cell out of pattern both ways is always reported against the cell above it (a set
     # has no fixed order: without this the choice would change from one run to the next)
     for (_, axis, _), line in sorted(lines.items(), key=lambda item: item[0][1]):
+        forms = Counter(rel[k] for k in line.values() if k in rel)
         for i, k in line.items():
             d = form(line, i - 1)
             if d is None or form(line, i + 1) != d:
                 continue                       # the same copied formula must touch the cell on both sides ...
             if form(line, i - 2) != d and form(line, i + 2) != d:
                 continue                       # ... and run on for two cells on at least one side
+            if cut_off(k, line[i - 1], axis):
+                continue
             if k in rel:
-                if (rel[k] != d and not _SUBTOTAL.match(formulas[k]) and not copied_across(k, axis)
+                # a form that comes back REPEATED times in the line (a quarter's cell, a block's last row) is a
+                # pattern of its own
+                if (rel[k] != d and forms[rel[k]] < REPEATED and not _SUBTOTAL.match(formulas[k])
+                        and not copied_across(k, axis)
                         and not (reads_line(k, axis) and not reads_line(line[i - 1], axis))):
                     add(k, "inconsistent", f"{formulas[k]}, where the cell {NEXT[axis]} holds {formulas[line[i - 1]]}",
                         copy_of(line[i - 1], k), formulas[line[i - 1]], axis)
@@ -397,10 +466,12 @@ def lint(formulas: Formulas, values: Values, sheet_names: Mapping[str, str] | No
             last_col, last_row = split(gap[-1][1])
             new_end = f"{dc}{column_letters(last_col)}{dr}{last_row}"
             add(key, "short_total", f"{f} leaves out {left}", f[:m.start("b")] + new_end + f[m.end("b"):])
-    for key in formulas:
-        v = values.get(key)
-        if isinstance(v, str) and v.startswith(ERRORS):
-            add(key, "error", f"{formulas[key]} gives {v}")
+    errors, inherited = _errors(formulas, values, rel)
+    for same in errors:
+        v = values[same[0]]
+        more = f" (and {len(same) - 1} {'copy' if len(same) == 2 else 'copies'})" if len(same) > 1 else ""
+        found[(*same[0], "error")] = Finding(*same[0], "error", f"{formulas[same[0]]} gives {v}{more}",
+                                             copies=tuple(k[1] for k in same[1:]))
     for key, f in formulas.items():
         typed = numbers(f)
         if typed:
@@ -412,7 +483,7 @@ def lint(formulas: Formulas, values: Values, sheet_names: Mapping[str, str] | No
         return (f.sheet, order[f.kind], row, col)
 
     names = dict(sheet_names or {})
-    return Lint(sorted(found.values(), key=place), len(formulas), names)
+    return Lint(sorted(found.values(), key=place), len(formulas), names, inherited)
 
 
 def read(path: Path) -> tuple[Formulas, dict[tuple[str, str], object], dict[str, str]]:

@@ -4,7 +4,7 @@
     excel-twin coverage BOOK.xlsx [--sheet NAME] [--min SHARE]
     excel-twin diff OLD.xlsx NEW.xlsx [--summary FILE] [--all]    or    excel-twin diff BOOK.xlsx ... --git [REF]
     excel-twin example OUT.xlsx [--break | --plan]
-    excel-twin lint BOOK.xlsx [BOOK ...] [--notes] [--summary FILE] [--html FILE_OR_DIR] [--lang en|it]
+    excel-twin lint BOOK.xlsx [BOOK ...] [--notes] [--summary FILE] [--html FILE_OR_DIR] [--lang en|it] [--github]
     excel-twin text BOOK.xlsx      or    excel-twin text --setup
     excel-twin recalc BOOK.xlsx OUT_DIR
     excel-twin same-as-git FILE [FILE ...] [--ref HEAD]
@@ -63,6 +63,7 @@ def _main(argv: list[str] | None = None) -> int:
                     help="write a report to send: one HTML file with the mistakes, their likely fix and a map of each "
                          "sheet (a folder when several workbooks are given)")
     li.add_argument("--lang", choices=("en", "it"), default="en", help="language the report opens in (default en)")
+    li.add_argument("--github", action="store_true", help="also print the mistakes as GitHub annotations")
     tx = sub.add_parser("text", help="a workbook as text, one line per cell, for git diff (textconv)")
     tx.add_argument("workbook", type=Path, nargs="?")
     tx.add_argument("--setup", action="store_true",
@@ -158,6 +159,8 @@ def _main(argv: list[str] | None = None) -> int:
             if len(a.files) > 1:
                 print(f"## {path}")
             found.print(notes=a.notes)
+            if a.github:
+                print("\n".join(found.annotations(path.as_posix())))
             if a.summary:
                 with a.summary.open("a", encoding="utf-8") as f:
                     f.write(found.markdown(f"excel-twin lint {path.name}") + "\n")

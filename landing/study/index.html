@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>We planted 540 errors in eleven spreadsheets | excel-twin</title>
+<meta name="description" content="Which spreadsheet errors does a check catch? 540 planted errors, three checks, then 1,154 workbooks made by other people.">
+<link rel="canonical" href="https://d0m3n1c0x.github.io/excel-twin/study/">
+<meta property="og:title" content="We planted 540 errors in eleven spreadsheets">
+<meta property="og:description" content="Which ones a check catches, which ones it cannot, and what turned up in 1,154 real workbooks.">
+<meta property="og:image" content="https://d0m3n1c0x.github.io/excel-twin/og.png">
+<meta property="og:url" content="https://d0m3n1c0x.github.io/excel-twin/study/">
+<meta name="twitter:card" content="summary_large_image">
+<!-- written by study/article.py from study/results/: edit that file, not this one -->
+<style>
+@font-face{font-family:Cabin;src:url("/brand/metro/fonts/cabin-web.woff2") format("woff2");font-weight:400 700;font-display:swap}
+:root{--ink:#14181d;--mute:#4a5563;--line:#d5dae1;--paper:#f5f6f8;--check:#2a78d6;--both:#14a37f;--lint:#d9433f;--none:#ccd2da}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 19px/1.65 Cabin,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit}
+a:focus-visible,summary:focus-visible,.seg:focus-visible{outline:3px solid #14181d;outline-offset:2px;border-radius:3px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.84em;background:#fff;border:1px solid var(--line);border-radius:6px;padding:1px 6px;overflow-wrap:anywhere}
+.top{background:var(--ink);color:#fff}
+.in{max-width:760px;margin:0 auto;padding:0 24px}
+.bar{display:flex;justify-content:space-between;padding:26px 0;font-size:16px}
+.bar a{text-decoration:none}.bar>a{font-weight:700;font-size:22px}
+.bar span a{margin-left:20px;color:#c3ccd6}
+.top .in{padding-bottom:64px}
+h1{font-size:clamp(36px,5.6vw,56px);line-height:1.06;letter-spacing:-.025em;margin:32px 0 22px}
+.lead{font-size:21px;line-height:1.55;color:#c3ccd6;margin:0}
+h2{font-size:32px;line-height:1.15;letter-spacing:-.015em;margin:64px 0 14px}
+p{margin:0 0 20px}
+figure{margin:36px 0}
+figcaption{color:var(--mute);font-size:16px;line-height:1.5;margin-top:16px}
+figure h3{font-size:20px;margin:0 0 4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:16px;color:var(--mute);margin:8px 0 18px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px}
+.row{display:grid;grid-template-columns:230px 1fr;gap:16px;align-items:center;margin-bottom:12px;font-size:16px;line-height:1.3}
+.row small{display:block;color:var(--mute);font-size:14px}
+.stack{display:flex;gap:2px;height:26px}
+.seg{display:grid;place-items:center;font-size:14px;font-weight:700;color:#fff;min-width:0}
+.seg:last-child{border-radius:0 4px 4px 0}
+.check{background:var(--check)}.both{background:var(--both);color:var(--ink)}.lint{background:var(--lint)}.none{background:var(--none);color:var(--ink)}
+.reach .row{grid-template-columns:230px 1fr 120px}
+.reach .stack{background:#e4e8ed;border-radius:0 4px 4px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:16px;line-height:1.4;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:9px 0 9px 16px;border-top:1px solid var(--line);vertical-align:top}
+th{border-top:0;color:var(--mute);font-weight:400}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+summary{cursor:pointer;color:var(--mute);font-size:16px}
+details{margin-top:14px}
+.case{border-top:1px solid var(--line);padding:22px 0 4px}
+.case h3{margin:0 0 6px;font-size:22px}
+footer{border-top:1px solid var(--line);margin-top:72px;padding:28px 0 60px;color:var(--mute);font-size:16px}
+#tip{position:fixed;z-index:9;background:var(--ink);color:#fff;font-size:15px;line-height:1.35;padding:7px 11px;border-radius:7px;pointer-events:none;max-width:280px}
+@media(max-width:640px){.row{grid-template-columns:1fr;gap:5px;margin-bottom:18px}.reach .row{grid-template-columns:1fr 104px}.reach .row>:first-child{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+<div class="bar"><a href="../">excel-twin</a><span><a href="../tool/">Demo</a><a href="https://github.com/D0M3N1C0X/excel-twin">GitHub</a></span></div>
+<h1>We planted 540 errors in eleven spreadsheets</h1>
+<p class="lead">A check that passes tells you little until you know what it would have missed. So we broke eleven workbooks on purpose, 540 times, and counted. Then we ran the same rules on 1,154 workbooks made by other people.</p>
+</div></header>
+<main class="in">
+
+<h2>The set-up</h2>
+<p>The eleven workbooks are HR and finance models with 412,005 formulas. Each one was built next to a Python model, and carries a Reconciliation sheet: 11,020 rows that put a Python figure beside the live Excel formula that should give the same number. All of them match.</p>
+<p>We planted seven common mistakes, one at a time, in formulas drawn at random with a seed fixed before the first run. LibreOffice recalculated every copy. 243 of the 540 errors changed at least one value. The other 297 changed nothing on today's data and wait for the next update.</p>
+
+<h2>A check sees what it reaches</h2>
+<p>Where a reconciliation row depends on the broken formula, directly or through other cells, it nearly always notices. Everywhere else it notices almost nothing.</p>
+<figure class="reach"><h3>Errors that changed a value, caught by the reconciliation</h3><div class="row"><div>In a formula a check reaches</div><div class="stack"><span class="seg check" style="flex:0 0 95.67%" tabindex="0" data-tip="In a formula a check reaches: 199 of 208 (96%) caught"></span></div><div>199 of 208 (96%)</div></div><div class="row"><div>In a formula no check reaches</div><div class="stack"><span class="seg check" style="flex:0 0 8.57%" tabindex="0" data-tip="In a formula no check reaches: 3 of 35 (9%) caught"></span></div><div>3 of 35 (9%)</div></div></figure>
+<p>41 errors changed a value and got through, and 18 of them were on a cover, a summary, a timeline or a dashboard: the sheets people actually read. The practical lesson is to add a check row for every figure on the first page.</p>
+
+<h2>A workbook can give itself away</h2>
+<p>Most of a spreadsheet is one formula copied down or across. When a cell breaks the pattern of the copies around it, that is worth a look, and it takes no Python model and no set-up. This is what <code>excel-twin lint</code> does. It flagged 322 of the 540 planted errors, 209 of which the reconciliation had not caught, and raised no false alarm on the original workbooks.</p>
+<figure><h3>Which check sees which error</h3><div class="legend"><span><i class="check"></i>Reconciliation only</span><span><i class="both"></i>Both</span><span><i class="lint"></i>Lint only</span><span><i class="none"></i>Neither</span></div><div class="row"><div>Range one row short<small>SUM(B2:B40) → SUM(B2:B39)</small></div><div class="stack" role="group" aria-label="Range one row short"><span class="seg check" style="flex:22" tabindex="0" data-tip="Range one row short, reconciliation only: 22 of 88">22</span><span class="seg both" style="flex:18" tabindex="0" data-tip="Range one row short, both: 18 of 88">18</span><span class="seg lint" style="flex:23" tabindex="0" data-tip="Range one row short, lint only: 23 of 88">23</span><span class="seg none" style="flex:25" tabindex="0" data-tip="Range one row short, neither: 25 of 88">25</span></div></div><div class="row"><div>Reference one row off<small>=C5 → =C6</small></div><div class="stack" role="group" aria-label="Reference one row off"><span class="seg check" style="flex:20" tabindex="0" data-tip="Reference one row off, reconciliation only: 20 of 88">20</span><span class="seg both" style="flex:26" tabindex="0" data-tip="Reference one row off, both: 26 of 88">26</span><span class="seg lint" style="flex:25" tabindex="0" data-tip="Reference one row off, lint only: 25 of 88">25</span><span class="seg none" style="flex:17" tabindex="0" data-tip="Reference one row off, neither: 17 of 88">17</span></div></div><div class="row"><div>Wrong operator<small>+ for -, * for /</small></div><div class="stack" role="group" aria-label="Wrong operator"><span class="seg check" style="flex:22" tabindex="0" data-tip="Wrong operator, reconciliation only: 22 of 88">22</span><span class="seg both" style="flex:36" tabindex="0" data-tip="Wrong operator, both: 36 of 88">36</span><span class="seg lint" style="flex:19" tabindex="0" data-tip="Wrong operator, lint only: 19 of 88">19</span><span class="seg none" style="flex:11" tabindex="0" data-tip="Wrong operator, neither: 11 of 88">11</span></div></div><div class="row"><div>Constant off by 10%<small>0.25 → 0.275</small></div><div class="stack" role="group" aria-label="Constant off by 10%"><span class="seg check" style="flex:21" tabindex="0" data-tip="Constant off by 10%, reconciliation only: 21 of 80">21</span><span class="seg both" style="flex:24" tabindex="0" data-tip="Constant off by 10%, both: 24 of 80">24</span><span class="seg lint" style="flex:25" tabindex="0" data-tip="Constant off by 10%, lint only: 25 of 80">25</span><span class="seg none" style="flex:10" tabindex="0" data-tip="Constant off by 10%, neither: 10 of 80">10</span></div></div><div class="row"><div>Boundary included or not<small>&lt; for &lt;=</small></div><div class="stack" role="group" aria-label="Boundary included or not"><span class="seg check" style="flex:1" tabindex="0" data-tip="Boundary included or not, reconciliation only: 1 of 87"></span><span class="seg both" style="flex:5" tabindex="0" data-tip="Boundary included or not, both: 5 of 87"></span><span class="seg lint" style="flex:65" tabindex="0" data-tip="Boundary included or not, lint only: 65 of 87">65</span><span class="seg none" style="flex:16" tabindex="0" data-tip="Boundary included or not, neither: 16 of 87">16</span></div></div><div class="row"><div>ROUND lost<small>ROUND(x, 2) → x</small></div><div class="stack" role="group" aria-label="ROUND lost"><span class="seg check" style="flex:3" tabindex="0" data-tip="ROUND lost, reconciliation only: 3 of 21">3</span><span class="seg both" style="flex:4" tabindex="0" data-tip="ROUND lost, both: 4 of 21">4</span><span class="seg lint" style="flex:12" tabindex="0" data-tip="ROUND lost, lint only: 12 of 21">12</span><span class="seg none" style="flex:2" tabindex="0" data-tip="ROUND lost, neither: 2 of 21">2</span></div></div><div class="row"><div>Value pasted over formula<small>=B3*B2 → 34.25</small></div><div class="stack" role="group" aria-label="Value pasted over formula"><span class="seg lint" style="flex:40" tabindex="0" data-tip="Value pasted over formula, lint only: 40 of 88">40</span><span class="seg none" style="flex:48" tabindex="0" data-tip="Value pasted over formula, neither: 48 of 88">48</span></div></div><figcaption>Each bar is all the errors planted of that kind: 80 to 88, and 21 for ROUND. An error that changes no value today cannot be seen by the reconciliation.</figcaption><details><summary>The same figures as a table</summary><div class="scroll"><table><tr><th>Kind</th><th>Planted</th><th>Reconciliation only</th><th>Both</th><th>Lint only</th><th>Neither</th></tr><tr><td>Range one row short</td><td>88</td><td>22</td><td>18</td><td>23</td><td>25</td></tr><tr><td>Reference one row off</td><td>88</td><td>20</td><td>26</td><td>25</td><td>17</td></tr><tr><td>Wrong operator</td><td>88</td><td>22</td><td>36</td><td>19</td><td>11</td></tr><tr><td>Constant off by 10%</td><td>80</td><td>21</td><td>24</td><td>25</td><td>10</td></tr><tr><td>Boundary included or not</td><td>87</td><td>1</td><td>5</td><td>65</td><td>16</td></tr><tr><td>ROUND lost</td><td>21</td><td>3</td><td>4</td><td>12</td><td>2</td></tr><tr><td>Value pasted over formula</td><td>88</td><td>0</td><td>0</td><td>40</td><td>48</td></tr></table></div></details></figure>
+<p>Together the two saw 411 of 540. The gap at the bottom of the chart is a value pasted over a formula: right today, wrong after the next change. Comparing the workbook with its previous version closes it, and caught all 88.</p>
+
+<h2>Then, other people's spreadsheets</h2>
+<p>Our own workbooks are tidy, because scripts build them. So we took 1,154 that people made by hand: finance files drawn largely from the Enron and EUSES archives, reference files professionals attached to their tasks, and workbooks posted on Excel forums. 530 have formulas, 2.0 million in all.</p>
+<p>The first run was humbling. The lint listed the same copied error thousands of times, and took the first day of a new month, typed into a column of dates, for a mistake. We read the findings one by one, added three rules for what was plainly intended, and now count a copied error once: 213,744 cells in error became 194 entries.</p>
+<p>What is left is 141 cells in 37 of the 530 workbooks, or 103 once versions of the same file are counted once. Every one does break the pattern around it. Whether it is a mistake only its author can say, and some are clearly deliberate. Three are worth showing.</p>
+
+<div class="case"><h3>The order that went missing</h3>
+<p>A purchase tracker lists nine orders. Ordered and shipped are totalled over all nine rows. Open quantity stops one short: <code>=SUM(E5:E12)</code>, with May in E13. The sheet says 4,620 units are still open. It should say 5,520.</p></div>
+<div class="case"><h3>The row that looks two rows down</h3>
+<p>A public budget computes what is left on each line with <code>=IF(G40&gt;I40,G40-I40,0)</code>. One line reads <code>=IF(G41&gt;I43,G41-I43,0)</code>. Both cells are zero this year, so the page is right, for now.</p></div>
+<div class="case"><h3>The figure that was made to add up</h3>
+<p>A 2001 cost allocation multiplies each unit's share by total headcount, <code>=+C15*D$6</code>. The next cell does the same and adds three hundredths of a person: <code>=+C16*D$6+0.03</code>. 26 of the 103 findings are nudges like this one, a small number typed at the end of a copied formula, most likely to make the rounding agree.</p></div>
+
+<h2>What this does not show</h2>
+<p>The planted errors came one at a time and in seven kinds; real ones are messier. A mistake copied down a whole column has no neighbour to disagree with, so the lint cannot see it. And we tuned the last rules on the real workbooks, so the 141 findings describe those files and do not predict a rate for yours.</p>
+
+<h2>Try it on yours</h2>
+<p><a href="../tool/">Open the demo</a> and drop a workbook in. It is read inside the page and never uploaded. The code, the seed and every result are <a href="https://github.com/D0M3N1C0X/excel-twin/tree/main/study">in the repository</a>, with <a href="https://github.com/D0M3N1C0X/excel-twin/blob/main/study/REPORT.md">the full report</a>.</p>
+
+<footer>
+<p>Workbook collections: <a href="https://huggingface.co/datasets/FinWorkBench/Finch">Finch</a> (Dong et al., 2025, CC BY 3.0), <a href="https://huggingface.co/datasets/openai/gdpval">GDPval</a> (OpenAI) and <a href="https://huggingface.co/datasets/KAKA22/SpreadsheetBench">SpreadsheetBench</a> (Ma et al., 2024, CC BY-SA 4.0). The budget and the cost allocation are in Finch, the purchase tracker in GDPval.</p>
+<p>excel-twin is open source under the MIT licence.</p>
+</footer>
+</main>
+<div id="tip" role="status" hidden></div>
+<script>
+const tip = document.getElementById("tip");
+const show = (el, x, y) => { tip.textContent = el.dataset.tip; tip.hidden = false;
+  const w = tip.offsetWidth; tip.style.left = `${Math.max(8, Math.min(x - w / 2, innerWidth - w - 8))}px`; tip.style.top = `${Math.max(8, y - tip.offsetHeight - 12)}px`; };
+for (const el of document.querySelectorAll("[data-tip]")) {
+  el.addEventListener("pointermove", (e) => show(el, e.clientX, e.clientY));
+  el.addEventListener("focus", () => { const r = el.getBoundingClientRect(); show(el, r.x + r.width / 2, r.y); });
+  for (const ev of ["pointerleave", "blur"]) el.addEventListener(ev, () => { tip.hidden = true; });
+}
+</script>
+</body>
+</html>

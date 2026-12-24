@@ -1,0 +1,142 @@
+set,workbook,sheet,cell,kind,plug
+Finch,files__0__0_src_0.xlsx,Income Statement,K115,pasted,False
+Finch,files__100__100_src_0.xlsx,Sheet1,E20,pasted,False
+Finch,files__108__108_src_1.xlsx,HR,D16,inconsistent,True
+Finch,files__108__108_src_1.xlsx,HR,I24,inconsistent,True
+Finch,files__108__108_src_1.xlsx,HR,C33,inconsistent,True
+Finch,files__108__108_src_1.xlsx,HR,D34,inconsistent,True
+Finch,files__121__121_src_0.xlsx,Economics,I41,pasted,False
+Finch,files__121__121_src_0.xlsx,Preschedule,M63,inconsistent,False
+Finch,files__121__121_src_0.xlsx,Preschedule,M89,inconsistent,False
+Finch,files__121__121_src_0.xlsx,Preschedule,M92,inconsistent,False
+Finch,files__121__121_src_0.xlsx,Preschedule,J26,pasted,False
+Finch,files__121__121_src_0.xlsx,Preschedule,N67,pasted,False
+Finch,files__122__122_src_0.xlsx,3,D20,inconsistent,False
+Finch,files__122__122_src_0.xlsx,Capital Projects Page 6,J18,pasted,False
+Finch,files__122__122_src_0.xlsx,General Rev 3 ,M41,inconsistent,False
+Finch,files__131__131_src_0.xlsx,Beaumont Worksheet,M33,pasted,False
+Finch,files__135__135_src_0.xlsx,Data,F61,inconsistent,False
+Finch,files__135__135_src_0.xlsx,Data,Q61,inconsistent,False
+Finch,files__135__135_src_0.xlsx,Data,AB61,inconsistent,False
+Finch,files__136__136_src_0.xlsx,Data,F61,inconsistent,False
+Finch,files__136__136_src_0.xlsx,Data,Q61,inconsistent,False
+Finch,files__136__136_src_0.xlsx,Data,AB61,inconsistent,False
+Finch,files__138__138_src_0.xlsx,Qtr COR,E128,inconsistent,False
+Finch,files__138__138_src_0.xlsx,Specialty Supplemental Ops Info,F20,inconsistent,True
+Finch,files__138__138_src_0.xlsx,Specialty Supplemental Ops Info,F23,inconsistent,True
+Finch,files__138__138_src_0.xlsx,Specialty Supplemental Ops Info,E42,inconsistent,True
+Finch,files__139__139_src_0.xlsx,Brazos' i Adjustment,S14,pasted,False
+Finch,files__139__139_src_0.xlsx,Brazos' i Adjustment,S15,pasted,False
+Finch,files__139__139_src_0.xlsx,Brazos' i Adjustment,S24,pasted,False
+Finch,files__139__139_src_0.xlsx,Brazos' i Adjustment,S25,pasted,False
+Finch,files__139__139_src_0.xlsx,Tenaska's i Adjustment,S14,pasted,False
+Finch,files__139__139_src_0.xlsx,Tenaska's i Adjustment,S15,pasted,False
+Finch,files__139__139_src_0.xlsx,Tenaska's i Adjustment,S24,pasted,False
+Finch,files__139__139_src_0.xlsx,Tenaska's i Adjustment,S25,pasted,False
+Finch,files__140__140_src_0.xlsx,Sheet1 (3),W30,inconsistent,False
+Finch,files__155__155_src_0.xlsx,CABC,M11,pasted,False
+Finch,files__155__155_src_0.xlsx,Detail - Internal Legal,G39,inconsistent,False
+Finch,files__155__155_src_0.xlsx,Detail - Outside Legal,J55,pasted,False
+Finch,files__155__155_src_0.xlsx,Fin Ops,E12,inconsistent,True
+Finch,files__155__155_src_0.xlsx,Fin Ops,G12,inconsistent,True
+Finch,files__155__155_src_0.xlsx,Fin Ops,K15,inconsistent,True
+Finch,files__155__155_src_0.xlsx,HR,D16,inconsistent,True
+Finch,files__155__155_src_0.xlsx,HR,I24,inconsistent,True
+Finch,files__155__155_src_0.xlsx,HR,I26,inconsistent,True
+Finch,files__155__155_src_0.xlsx,HR,C34,inconsistent,True
+Finch,files__155__155_src_0.xlsx,HR,D35,inconsistent,True
+Finch,files__155__155_src_0.xlsx,HR Detail,K9,inconsistent,True
+Finch,files__155__155_src_0.xlsx,Legal,M13,inconsistent,True
+Finch,files__155__155_src_0.xlsx,Legal,K15,inconsistent,True
+Finch,files__155__155_src_0.xlsx,Legal,E18,inconsistent,True
+Finch,files__155__155_src_0.xlsx,PR,G11,inconsistent,True
+Finch,files__155__155_src_0.xlsx,PR,E12,pasted,False
+Finch,files__155__155_src_0.xlsx,Research,E10,inconsistent,True
+Finch,files__155__155_src_0.xlsx,Research,E17,inconsistent,True
+Finch,files__155__155_src_0.xlsx,Research,M17,inconsistent,True
+Finch,files__155__155_src_0.xlsx,Tax,M10,inconsistent,True
+Finch,files__155__155_src_0.xlsx,Tax,G12,inconsistent,True
+Finch,files__155__155_src_0.xlsx,Transaction Supp,M10,inconsistent,True
+Finch,files__155__155_src_0.xlsx,Transaction Supp,G12,inconsistent,True
+Finch,files__157__157_src_0.xlsx,Brazos' i Adjustment,S14,pasted,False
+Finch,files__157__157_src_0.xlsx,Brazos' i Adjustment,S15,pasted,False
+Finch,files__157__157_src_0.xlsx,Brazos' i Adjustment,S24,pasted,False
+Finch,files__157__157_src_0.xlsx,Brazos' i Adjustment,S25,pasted,False
+Finch,files__157__157_src_0.xlsx,Tenaska's i Adjustment,S14,pasted,False
+Finch,files__157__157_src_0.xlsx,Tenaska's i Adjustment,S15,pasted,False
+Finch,files__157__157_src_0.xlsx,Tenaska's i Adjustment,S24,pasted,False
+Finch,files__157__157_src_0.xlsx,Tenaska's i Adjustment,S25,pasted,False
+Finch,files__1__1_src_0.xlsx,Income Statement,K115,pasted,False
+Finch,files__22__22_src_0.xlsx,LiquidationValue,J4,inconsistent,False
+Finch,files__22__22_src_0.xlsx,LiquidationValue,K4,inconsistent,False
+Finch,files__22__22_src_0.xlsx,LiquidationValue,J92,inconsistent,False
+Finch,files__22__22_src_0.xlsx,LiquidationValue,K92,inconsistent,False
+Finch,files__23__23_src_0.xlsx,LiquidationValue,J4,inconsistent,False
+Finch,files__23__23_src_0.xlsx,LiquidationValue,K4,inconsistent,False
+Finch,files__23__23_src_0.xlsx,LiquidationValue,J92,inconsistent,False
+Finch,files__23__23_src_0.xlsx,LiquidationValue,K92,inconsistent,False
+Finch,files__35__35_src_0.xlsx,Red C,C102,pasted,False
+Finch,files__42__42_src_0.xlsx,Brazos' i Adjustment,S14,pasted,False
+Finch,files__42__42_src_0.xlsx,Brazos' i Adjustment,S15,pasted,False
+Finch,files__42__42_src_0.xlsx,Brazos' i Adjustment,S24,pasted,False
+Finch,files__42__42_src_0.xlsx,Brazos' i Adjustment,S25,pasted,False
+Finch,files__42__42_src_0.xlsx,Tenaska's i Adjustment,S14,pasted,False
+Finch,files__42__42_src_0.xlsx,Tenaska's i Adjustment,S15,pasted,False
+Finch,files__42__42_src_0.xlsx,Tenaska's i Adjustment,S24,pasted,False
+Finch,files__42__42_src_0.xlsx,Tenaska's i Adjustment,S25,pasted,False
+Finch,files__43__43_src_0.xlsx,Brazos' i Adjustment,S14,pasted,False
+Finch,files__43__43_src_0.xlsx,Brazos' i Adjustment,S15,pasted,False
+Finch,files__43__43_src_0.xlsx,Brazos' i Adjustment,S24,pasted,False
+Finch,files__43__43_src_0.xlsx,Brazos' i Adjustment,S25,pasted,False
+Finch,files__43__43_src_0.xlsx,Tenaska's i Adjustment,S14,pasted,False
+Finch,files__43__43_src_0.xlsx,Tenaska's i Adjustment,S15,pasted,False
+Finch,files__43__43_src_0.xlsx,Tenaska's i Adjustment,S24,pasted,False
+Finch,files__43__43_src_0.xlsx,Tenaska's i Adjustment,S25,pasted,False
+Finch,files__67__67_src_0.xlsx,Red C,C102,pasted,False
+Finch,files__67__67_src_0.xlsx,summary,C10,inconsistent,False
+Finch,files__67__67_src_0.xlsx,summary,C26,inconsistent,False
+Finch,files__67__67_src_0.xlsx,summary,C30,inconsistent,False
+Finch,files__68__68_src_0.xlsx,Red C,C102,pasted,False
+Finch,files__74__74_src_0.xlsx,Summary by Status,F24,inconsistent,False
+Finch,files__74__74_src_0.xlsx,Summary by Status,G24,inconsistent,False
+Finch,files__75__75_src_0.xlsx,Summary by Status,F24,inconsistent,False
+Finch,files__75__75_src_0.xlsx,Summary by Status,G24,inconsistent,False
+GDPval,reference_files__21d59a3e152d568eff768dd9947d9254__Aurisic_Financials_3-25-1.xlsx,#11a) Interest Accrual I,E17,pasted,False
+GDPval,reference_files__21d59a3e152d568eff768dd9947d9254__Aurisic_Financials_3-25-1.xlsx,#7) PPD Exps #1250 (2025),BL10,pasted,False
+GDPval,reference_files__21d59a3e152d568eff768dd9947d9254__Aurisic_Financials_3-25-1.xlsx,#7) PPD Exps #1250 (2025),BR22,pasted,False
+GDPval,reference_files__21d59a3e152d568eff768dd9947d9254__Aurisic_Financials_3-25-1.xlsx,#7) PPD Exps #1250 (2025),BR30,pasted,False
+GDPval,reference_files__21d59a3e152d568eff768dd9947d9254__Aurisic_Financials_3-25-1.xlsx,#7) PPD Exps #1250 (2025),BL33,pasted,False
+GDPval,reference_files__21d59a3e152d568eff768dd9947d9254__Aurisic_Financials_3-25-1.xlsx,#7) PPD Exps #1250 (2025),BO33,pasted,False
+GDPval,reference_files__2af9eb7c1c58c6042e1c028a9674612c__PPD1250-1.xlsx,PPD Exps #1250 (2025),BL9,pasted,False
+GDPval,reference_files__2af9eb7c1c58c6042e1c028a9674612c__PPD1250-1.xlsx,PPD Exps #1250 (2025),BU20,pasted,False
+GDPval,reference_files__2af9eb7c1c58c6042e1c028a9674612c__PPD1250-1.xlsx,PPD Exps #1250 (2025),BU30,pasted,False
+GDPval,reference_files__2af9eb7c1c58c6042e1c028a9674612c__PPD1250-1.xlsx,PPD Exps #1250 (2025),BO34,pasted,False
+GDPval,reference_files__a4c80d328b4344f2aff2e2c1b0f0e44c__Open Purchase Orders Listing.xlsx,Sheet1,E14,short_total,False
+GDPval,reference_files__a4c80d328b4344f2aff2e2c1b0f0e44c__Open Purchase Orders Listing.xlsx,Sheet1,J14,short_total,False
+GDPval,reference_files__c04d9809419a98ed20dbeb77e6d8320d__Good Insurance Co - Loan.xlsx,OMAHA,E17,pasted,False
+GDPval,"reference_files__ce62841ec25ee0ab1874df6d1bb383e0__Closed Rental Agreements- June 27, 2025.xlsx",Sheet1,U4,pasted,False
+GDPval,reference_files__f41836df23874e5e027be27fd10ae305__Aurisic_Prepaid_Expenses_4-25-1.xlsx,PPD Exps #1250,AB55,inconsistent,True
+GDPval,reference_files__f41836df23874e5e027be27fd10ae305__Aurisic_Prepaid_Expenses_4-25-1.xlsx,PPD Exps #1250,BL10,pasted,False
+GDPval,reference_files__f41836df23874e5e027be27fd10ae305__Aurisic_Prepaid_Expenses_4-25-1.xlsx,PPD Exps #1250,BU23,pasted,False
+GDPval,reference_files__f41836df23874e5e027be27fd10ae305__Aurisic_Prepaid_Expenses_4-25-1.xlsx,PPD Exps #1250,BU33,pasted,False
+GDPval,reference_files__f41836df23874e5e027be27fd10ae305__Aurisic_Prepaid_Expenses_4-25-1.xlsx,PPD Exps #1250,BL37,pasted,False
+SpreadsheetBench,1_33094_input.xlsx,Sheet1,H9,pasted,False
+SpreadsheetBench,1_395-48_input.xlsx,Sheet1,D4,pasted,False
+SpreadsheetBench,1_395-48_input.xlsx,Sheet1,D11,pasted,False
+SpreadsheetBench,1_395-48_input.xlsx,Sheet1,D16,pasted,False
+SpreadsheetBench,1_395-48_input.xlsx,Sheet1,D19,pasted,False
+SpreadsheetBench,1_395-48_input.xlsx,Sheet1,D23,pasted,False
+SpreadsheetBench,1_395-48_input.xlsx,Sheet1,D48,pasted,False
+SpreadsheetBench,1_395-48_input.xlsx,Sheet1,D83,pasted,False
+SpreadsheetBench,1_395-48_input.xlsx,Sheet1,D93,pasted,False
+SpreadsheetBench,1_47766_input.xlsx,Total (2),C50,inconsistent,False
+SpreadsheetBench,1_47766_input.xlsx,Total (2),C16,pasted,False
+SpreadsheetBench,1_49246_input.xlsx,Sheet1,B3,inconsistent,False
+SpreadsheetBench,1_50051_input.xlsx,Sheet1,Q374,inconsistent,False
+SpreadsheetBench,1_50755_input.xlsx,Sheet1,D6,inconsistent,False
+SpreadsheetBench,1_CF_13993_input.xlsx,Sheet1,F5,pasted,False
+SpreadsheetBench,1_CF_13993_input.xlsx,Sheet1,I5,pasted,False
+SpreadsheetBench,1_CF_13993_input.xlsx,Sheet1,L5,pasted,False
+SpreadsheetBench,1_CF_13993_input.xlsx,Sheet1,O5,pasted,False
+SpreadsheetBench,1_CF_13993_input.xlsx,Sheet1,R5,pasted,False
+SpreadsheetBench,1_CF_3712_input.xlsx,Purchases,H5,inconsistent,False
