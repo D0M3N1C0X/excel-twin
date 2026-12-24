@@ -70,6 +70,7 @@ td .why{display:block;color:#4a5563;font-size:15px;margin-top:4px}
 .note{margin:26px 0 0;color:#4a5563;font-size:16px;max-width:46em}
 .note span{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--yellow);margin-right:8px;vertical-align:-1px}
 .ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 48px}
+.ways>div:first-child{grid-column:1/-1}
 .ways>div,.hero>div,.board{min-width:0}
 .ways h3{font-size:22px;margin:0 0 8px;letter-spacing:-.01em}
 .ways p{margin:0 0 14px;color:var(--soft);font-size:17px}
@@ -156,13 +157,18 @@ footer p{margin:0 0 6px}
       <div><h3>In the browser</h3><p>For anyone with an .xlsx. Nothing to install, nothing uploaded.</p>
         <pre><a href="tool/">d0m3n1c0x.github.io/excel-twin/tool/</a></pre></div>
       <div><h3>From the command line</h3><p>Lint any workbook and write a report you can email.</p>
-        <pre>pip install "excel-twin @ git+https://github.com/D0M3N1C0X/excel-twin@v0.6.0"
+        <pre>pip install "excel-twin @ git+https://github.com/D0M3N1C0X/excel-twin@v0.7.0"
 excel-twin lint plan.xlsx --html report.html</pre></div>
       <div><h3>Before every commit</h3><p>A pre-commit hook that refuses a workbook showing a likely mistake.</p>
         <pre>- repo: https://github.com/D0M3N1C0X/excel-twin
-  rev: v0.6.0
+  rev: v0.7.0
   hooks:
     - id: excel-twin-lint</pre></div>
+      <div><h3>On every push</h3><p>A GitHub Action that marks the likely mistakes in every workbook of the repository.</p>
+        <pre>- uses: D0M3N1C0X/excel-twin@v0.7.0
+  with:
+    workbooks: "**/*.xlsx"
+    mode: lint</pre></div>
       <div><h3>In <code>git diff</code></h3><p>See which cells changed, and spot a total pasted over its formula.</p>
         <pre>excel-twin text --setup
 git diff model.xlsx
@@ -181,7 +187,7 @@ git diff model.xlsx
       <p><strong>0</strong>false alarms in the 445,076 formulas of the same workbooks as they are.</p>
       <p><strong>199 of 208</strong>value-changing errors caught when a Reconciliation sheet reaches the formula.</p>
     </div>
-    <p class="limits">What it cannot see: a block that is wrong in the same way all the way through. For that, put the numbers your Python model computes in a Reconciliation sheet next to live formulas, and let <code>excel-twin check</code> recalculate and compare them. <a href="https://github.com/D0M3N1C0X/excel-twin/blob/main/study/REPORT.md">Read the study</a>.</p>
+    <p class="limits">What it cannot see: a block that is wrong in the same way all the way through. For that, put the numbers your Python model computes in a Reconciliation sheet next to live formulas, and let <code>excel-twin check</code> recalculate and compare them. <a href="study/">Read the study</a>, and what the lint found in 1,154 workbooks made by other people.</p>
   </div>
 </section>
 

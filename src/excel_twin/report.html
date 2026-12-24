@@ -107,7 +107,7 @@ const TEXT = {
     hSheet: "Sheet", hCell: "Cell", hProblem: "Problem", hHere: "This cell", hNext: "Next to it", hFix: "Probably",
     p_inconsistent0: "Differs from the formula above", p_inconsistent1: "Differs from the formula to the left",
     p_pasted0: "A number among formulas", p_pasted1: "A number among formulas", p_short_total: "Total leaves out {left}",
-    p_error: "Formula error", gives: "gives {v}", copy: "Copy", copied: "Copied",
+    p_error: "Formula error", gives: "gives {v}", copies: "and {n} copies", copies1: "and one copy", inherited: "{n} more cells are in error only because a cell they read is.", inherited1: "One more cell is in error only because a cell it reads is.", copy: "Copy", copied: "Copied",
     pick: "Sheet", mapTitle: "Map of {sheet}", mapCells: "{rows} rows × {cols} columns", mapSub: "One square per cell. Hover a square to see the cell.",
     mapMistakes: "{m} likely mistakes on this sheet", mapMistakes1: "One likely mistake on this sheet", mapMistakes0: "No likely mistake on this sheet",
     mMistake: "Likely mistake", mNote: "Number typed in a formula", mFormula: "Formula", mNumber: "Number", mText: "Text",
@@ -124,7 +124,7 @@ const TEXT = {
     hSheet: "Foglio", hCell: "Cella", hProblem: "Problema", hHere: "Questa cella", hNext: "Accanto", hFix: "Probabilmente",
     p_inconsistent0: "Diversa dalla formula sopra", p_inconsistent1: "Diversa dalla formula a sinistra",
     p_pasted0: "Un numero tra le formule", p_pasted1: "Un numero tra le formule", p_short_total: "Il totale lascia fuori {left}",
-    p_error: "Errore di formula", gives: "dà {v}", copy: "Copia", copied: "Copiata",
+    p_error: "Errore di formula", gives: "dà {v}", copies: "e {n} copie", copies1: "e una copia", inherited: "Altre {n} celle sono in errore solo perché lo è una cella che leggono.", inherited1: "Un'altra cella è in errore solo perché lo è una cella che legge.", copy: "Copia", copied: "Copiata",
     pick: "Foglio", mapTitle: "Mappa di {sheet}", mapCells: "{rows} righe × {cols} colonne", mapSub: "Un quadrato per cella. Passa sopra un quadrato per vedere la cella.",
     mapMistakes: "{m} probabili errori in questo foglio", mapMistakes1: "Un probabile errore in questo foglio", mapMistakes0: "Nessun probabile errore in questo foglio",
     mMistake: "Probabile errore", mNote: "Numero scritto in una formula", mFormula: "Formula", mNumber: "Numero", mText: "Testo",
@@ -166,12 +166,13 @@ function draw() {
     + `${kpi("kMistakes", m, m ? "bad" : "good")}${kpi("kTyped", data.notes)}</div>`;
   $("mistakes").innerHTML = `<h2>${esc(t("listTitle"))}</h2>` + (findings.length
     ? `<div class="scroll"><table class="list"><thead><tr><th>${esc(t("hCell"))}</th><th>${esc(t("hProblem"))}</th><th>${esc(t("hHere"))}</th><th>${esc(t("hNext"))}</th><th>${esc(t("hFix"))}</th></tr></thead><tbody>`
-      + findings.map((x, i) => `<tr><td class="where">${esc(x.sheet)}!${esc(x.cell)}</td><td><span class="tag bad">${esc(problem(x))}</span></td>`
+      + findings.map((x, i) => `<tr><td class="where">${esc(x.sheet)}!${esc(x.cell)}${x.copies ? `<br><small>${esc(x.copies === 1 ? t("copies1") : t("copies", { n: num(x.copies) }))}</small>` : ""}</td><td><span class="tag bad">${esc(problem(x))}</span></td>`
         + `<td class="f" data-h="${esc(t("hHere"))}">${esc(x.here)}</td>`
         + (x.kind === "short_total" ? "<td></td>" : `<td class="f" data-h="${esc(t("hNext"))}">${esc(x.kind === "error" ? t("gives", { v: x.value }) : x.other)}</td>`)
         + `<td${x.fix ? ` data-h="${esc(t("hFix"))}"` : ""}>${x.fix ? `<div class="fix"><code>${esc(x.fix)}</code><button type="button" class="copy" data-fix="${i}">${esc(t("copy"))}</button></div>` : ""}</td></tr>`).join("")
       + "</tbody></table></div>"
-    : `<p class="none">${esc(t("listNone"))}</p>`);
+    : `<p class="none">${esc(t("listNone"))}</p>`)
+    + (data.inherited ? `<p class="none">${esc(data.inherited === 1 ? t("inherited1") : t("inherited", { n: num(data.inherited) }))}</p>` : "");
   if (sheet == null || !data.sheets[sheet]) {
     // open on the sheet with the most mistakes, else the one with the most cells
     const size = (s) => s.runs.reduce((a, r) => a + r[2], 0);

@@ -44,9 +44,33 @@ def report_data(name: str = "mistakes.xlsx", lang: str = "it") -> dict:
     return report.data(lint.lint(formulas, values, names), formulas, values, path.name, lang)
 
 
+def rule_cases() -> list[dict]:
+    """Small sheets for the rules the fixtures do not reach: what is left alone, and errors counted once."""
+    def col(c: str, f: str, rows: range, **odd: str) -> dict[str, str]:
+        return {f"{c}{r}": f.format(r=r, p=r - 1) for r in rows} | odd
+    cases: list[tuple[dict[str, str], dict[str, object]]] = [
+        ({k: f for k, f in col("A", "=A{p}+1", range(3, 20)).items() if k != "A10"}, {"A10": 45000}),
+        (col("A", "=A{p}+1", range(3, 20), A10="=A9+3"), {}),
+        ({k: f for k, f in col("A", "=A{p}*1.02", range(3, 20)).items() if k != "A10"}, {"A10": 7}),
+        (col("A", "=-5000*31", range(3, 20), A10="=-5000*30"), {}),
+        ({k: f for k, f in col("A", "=#REF!", range(3, 20)).items() if k != "A10"}, {"A10": 7}),
+        (col("C", "=B{r}*0.9", range(2, 40), C9="=B9*0.8", C17="=B17*0.8", C25="=B25*0.8"), {}),
+        (col("C", "=B{r}*0.9", range(2, 40), C9="=B9*0.8", C17="=B17*0.8", C25="=B25*0.8", C33="=B33*0.8"), {}),
+        (col("C", "=A{r}/B{r}", range(2, 8), C9="=SUM(C2:C7)", D1="=C9*2"),
+         dict.fromkeys(("C3", "C5", "C6", "C9", "D1"), "#DIV/0!")),
+        ({"A1": "=B1", "B1": "=A1"}, {"A1": "#REF!", "B1": "#REF!"}),
+    ]
+    out = []
+    for formulas, values in cases:
+        found = lint.lint({("S", k): f for k, f in formulas.items()}, {("S", k): v for k, v in values.items()})
+        out.append({"formulas": formulas, "values": values, "inherited": found.inherited,
+                    "findings": [[f.cell, f.kind, f.detail, f.fix, list(f.copies)] for f in found.findings]})
+    return out
+
+
 def main() -> int:
     data = {"_note": "Written by tests/lint_vectors.py; replayed by tests/js/check_engine.mjs.",
-            "formulas": formula_cases(), "mistakes": findings(), "report": report_data(),
+            "formulas": formula_cases(), "rules": rule_cases(), "mistakes": findings(), "report": report_data(),
             "plan": report_data("plan.xlsx", "en")}
     (FIXTURES / "lint" / "vectors.json").write_text(json.dumps(data, ensure_ascii=False, indent=0) + "\n",
                                                     encoding="utf-8")

@@ -1,0 +1,51 @@
+{
+ "sets": [
+  {
+   "set": "Finch",
+   "files": 141,
+   "with_formulas": 111,
+   "formulas": 1820175,
+   "books_flagged": 23,
+   "books_with_errors": 29,
+   "errors": 82,
+   "error_cells": 207762,
+   "inconsistent": 56,
+   "pasted": 46,
+   "short_total": 0
+  },
+  {
+   "set": "GDPval",
+   "files": 101,
+   "with_formulas": 46,
+   "formulas": 4129,
+   "books_flagged": 6,
+   "books_with_errors": 0,
+   "errors": 0,
+   "error_cells": 0,
+   "inconsistent": 1,
+   "pasted": 16,
+   "short_total": 2
+  },
+  {
+   "set": "SpreadsheetBench",
+   "files": 912,
+   "with_formulas": 373,
+   "formulas": 177658,
+   "books_flagged": 8,
+   "books_with_errors": 58,
+   "errors": 112,
+   "error_cells": 5982,
+   "inconsistent": 5,
+   "pasted": 15,
+   "short_total": 0
+  }
+ ],
+ "cells": 141,
+ "distinct": 103,
+ "plugs": 26,
+ "distinct_kinds": {
+  "pasted": 50,
+  "inconsistent": 51,
+  "short_total": 2
+ }
+}

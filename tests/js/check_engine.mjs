@@ -95,6 +95,12 @@ for (const c of lv.formulas) {
   const [rows, cols, shifted] = c.shift;
   if (shifted !== null) same(shiftFormula(c.formula, rows, cols), shifted, `shift ${c.formula}`);
 }
+for (const [i, c] of lv.rules.entries()) {
+  const map = (o) => new Map(Object.entries(o).map(([k, v]) => [`S\t${k}`, v]));
+  const found = lint(map(c.formulas), map(c.values));
+  same(found.findings.map((x) => [x.cell, x.kind, x.detail, x.fix, x.copies ?? []]), c.findings, `lint rule ${i}`);
+  same(found.inherited, c.inherited, `inherited errors ${i}`);
+}
 const orders = await readBook(readFileSync(new URL("../fixtures/lint/mistakes.xlsx", import.meta.url)));
 const ordersLint = lint(orders.formulas, orders.values);
 same(ordersLint.findings.map((x) => [x.sheet, x.cell, x.kind, x.fix]), lv.mistakes, "lint findings");

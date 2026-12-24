@@ -1,12 +1,16 @@
-# excel-twin as a GitHub Action: recalculate workbooks with LibreOffice, check their Reconciliation sheets, scan every
-# cell for formula errors, and report in the job summary. One step:
+# excel-twin as a GitHub Action. Two modes, reported in the job summary:
 #
-#   - uses: D0M3N1C0X/excel-twin@v0.6.0
+#   - uses: D0M3N1C0X/excel-twin@v0.7.0
 #     with:
-#       workbooks: deliverables/*.xlsx
+#       workbooks: "**/*.xlsx"
+#       mode: lint                 # any workbook: the cells that break their own pattern, as annotations; no LibreOffice
+#
+#   - uses: D0M3N1C0X/excel-twin@v0.7.0
+#     with:
+#       workbooks: deliverables/*.xlsx       # mode: check, the default: recalculate, and compare with the Python model
 #
 name: excel-twin
-description: Prove an Excel workbook's live formulas reproduce your Python model, on every push.
+description: Find the mistakes hiding in Excel workbooks, and prove their formulas reproduce your Python model.
 author: Domenico Perroni
 branding:
   icon: check-square
@@ -16,6 +20,12 @@ inputs:
   workbooks:
     description: Workbooks to check, as a glob or a space-separated list.
     required: true
+  mode:
+    description: "check (recalculate and compare the Reconciliation sheet), lint (mistakes any workbook shows by itself) or both."
+    default: check
+  lint-fails:
+    description: "Whether a likely mistake fails the job. false only reports it, to adopt the lint on old workbooks."
+    default: "true"
   sheet:
     description: Name of the Reconciliation sheet.
     default: Reconciliation
@@ -42,7 +52,7 @@ runs:
       with:
         python-version: ${{ inputs.python-version }}
     - name: Install LibreOffice
-      if: inputs.engine == 'libreoffice'
+      if: inputs.engine == 'libreoffice' && inputs.mode != 'lint'
       shell: bash
       run: |
         if ! command -v soffice >/dev/null; then
@@ -50,11 +60,33 @@ runs:
           sudo apt-get install -y -qq --no-install-recommends libreoffice-calc
         fi
     - name: Install excel-twin
+      id: install
       shell: bash
       env:
         ACTION_PATH: ${{ github.action_path }}
       run: pip install --quiet "${ACTION_PATH}[formulas]"
+    - name: Lint
+      if: inputs.mode != 'check'
+      shell: bash
+      env:
+        WORKBOOKS: ${{ inputs.workbooks }}
+        MODE: ${{ inputs.mode }}
+        LINT_FAILS: ${{ inputs.lint-fails }}
+      run: |
+        case "$MODE" in lint|both) ;; *) echo "::error::mode must be check, lint or both, not '$MODE'"; exit 1;; esac
+        shopt -s nullglob globstar
+        files=( $WORKBOOKS )
+        if [ ${#files[@]} -eq 0 ]; then echo "::error::no workbook matches '$WORKBOOKS'"; exit 1; fi
+        failed=0
+        for f in "${files[@]}"; do
+          code=0
+          excel-twin lint "$f" --github --summary "$GITHUB_STEP_SUMMARY" || code=$?
+          # 1: likely mistakes; anything else: the file could not be read, which always fails
+          if [ $code -gt 1 ] || { [ $code -eq 1 ] && [ "$LINT_FAILS" = true ]; }; then failed=1; fi
+        done
+        exit $failed
     - name: Check
+      if: always() && inputs.mode != 'lint' && steps.install.outcome == 'success'
       shell: bash
       env:
         WORKBOOKS: ${{ inputs.workbooks }}

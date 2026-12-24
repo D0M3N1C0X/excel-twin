@@ -80,7 +80,7 @@ const dict = {
     rowsTitle: "The reconciliation, row by row", fBad: "Not matching", fAll: "All rows", more: "Show more",
     hRow: "Row", hArea: "Area", hItem: "Item", hPython: "Python", hWorkbook: "Workbook", hMatch: "Match",
     yes: "Yes", no: "No", allMatch: "Every row matches.",
-    errTitle: "Formula errors", hSheet: "Sheet", hCell: "Cell", hValue: "Value", hFormula: "Formula",
+    errTitle: "Formula errors", errGroups: "{n} cells in error. The same error from one copied formula counts as one likely mistake ({g} here); {i} cells are in error only because a cell they read is, and are not counted.", hSheet: "Sheet", hCell: "Cell", hValue: "Value", hFormula: "Formula",
     unTitle: "Formulas no check reaches",
     unSub: "An error here changes what a reader sees and still passes the reconciliation. Add a row for the figures that matter, or accept the risk knowingly.",
     unNone: "Every formula feeds a checked figure.", download: "Download the list (Excel)",
@@ -187,7 +187,7 @@ const dict = {
     rowsTitle: "La riconciliazione, riga per riga", fBad: "Che non tornano", fAll: "Tutte le righe", more: "Mostra altre",
     hRow: "Riga", hArea: "Area", hItem: "Voce", hPython: "Python", hWorkbook: "Workbook", hMatch: "Uguale",
     yes: "Sì", no: "No", allMatch: "Tutte le righe tornano.",
-    errTitle: "Errori di formula", hSheet: "Foglio", hCell: "Cella", hValue: "Valore", hFormula: "Formula",
+    errTitle: "Errori di formula", errGroups: "{n} celle in errore. Lo stesso errore di una formula copiata conta come un solo probabile errore ({g} qui); {i} celle sono in errore solo perché lo è una cella che leggono, e non vengono contate.", hSheet: "Foglio", hCell: "Cella", hValue: "Valore", hFormula: "Formula",
     unTitle: "Formule che nessun controllo raggiunge",
     unSub: "Un errore qui cambia quello che legge chi apre il file e passa comunque la riconciliazione. Aggiungi una riga per le cifre che contano, o accetta il rischio sapendolo.",
     unNone: "Ogni formula alimenta una cifra controllata.", download: "Scarica l'elenco (Excel)",
@@ -416,7 +416,10 @@ function mapColours() {
 
 function mapCells(sheet) {
   const L = result.lint, marks = new Map();
-  for (const x of L.findings) if (x.sheet === sheet) marks.set(x.cell, MISTAKES.includes(x.kind) ? "mistake" : marks.get(x.cell) ?? "note");
+  for (const x of L.findings) if (x.sheet === sheet) {
+    marks.set(x.cell, MISTAKES.includes(x.kind) ? "mistake" : marks.get(x.cell) ?? "note");
+    for (const c of x.copies ?? []) marks.set(c, "mistake");
+  }
   const cells = new Map();
   let rows = 0, cols = 0;
   const put = (k, kind) => {
@@ -527,6 +530,9 @@ function exportMap() {
 
 function renderErrors(r, names) {
   $("errors-card").hidden = !r.formulaErrors.length;
+  const g = result.lint.mistakes.filter((x) => x.kind === "error").length;
+  $("err-groups").hidden = g === r.formulaErrors.length;
+  $("err-groups").textContent = t("errGroups", { n: i18n.number(r.formulaErrors.length), g: i18n.number(g), i: i18n.number(result.lint.inherited) });
   $("errors").innerHTML = `<thead><tr><th class="l">${t("hSheet")}</th><th class="l">${t("hCell")}</th><th class="l">${t("hValue")}</th><th class="l">${t("hFormula")}</th></tr></thead><tbody>`
     + r.formulaErrors.slice(0, 200).map((e) => `<tr><td class="l">${esc(names.get(e.sheet) ?? e.sheet)}</td><td class="l">${esc(e.ref)}</td><td class="l">${esc(e.value)}</td><td class="f">${esc(book.data.formulas.get(`${e.sheet}\t${e.ref}`) ?? "")}</td></tr>`).join("") + "</tbody>";
 }
@@ -553,7 +559,7 @@ $("map").addEventListener("mousemove", (ev) => {
   const ref = cellAt(ev), tip = $("map-tip"), x = ref && mapState.cells.get(ref);
   if (!x) { tip.hidden = true; return; }
   const k = `${mapSheet}\t${ref}`, f = book.data.formulas.get(k), v = book.data.values.get(k);
-  const finding = result.lint.findings.find((y) => y.sheet === mapSheet && y.cell === ref);
+  const finding = result.lint.findings.find((y) => y.sheet === mapSheet && (y.cell === ref || y.copies?.includes(ref)));
   tip.textContent = `${ref}  ${f ?? fmt(v)}${finding ? `  · ${finding.kind === "hardcoded" ? t("mNote") : problem(finding)}` : ""}`;
   const wrap = $("map").parentElement.getBoundingClientRect();
   tip.style.left = `${Math.min(ev.clientX - wrap.left + 14, wrap.width - 200)}px`; tip.style.top = `${ev.clientY - wrap.top + 14}px`;

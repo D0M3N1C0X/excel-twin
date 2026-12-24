@@ -87,6 +87,29 @@ jobs:
       - name: The broken workbook was caught
         if: steps.broken.outcome != 'failure'
         run: echo "::error::the action passed a workbook with a wrong formula" && exit 1
+      - run: excel-twin example demo/plan.xlsx --plan
+      - name: The lint fails on the sales plan
+        id: plan
+        continue-on-error: true
+        uses: ./
+        with:
+          workbooks: demo/plan.xlsx
+          mode: lint
+      - name: The slips were caught
+        if: steps.plan.outcome != 'failure'
+        run: echo "::error::the lint passed a workbook with three slips" && exit 1
+      - name: The lint can only report
+        uses: ./
+        with:
+          workbooks: demo/plan.xlsx
+          mode: lint
+          lint-fails: "false"
+      - name: Both modes on a good workbook
+        uses: ./
+        with:
+          workbooks: demo/good.xlsx
+          mode: both
+          engine: formulas
 
   build:
     runs-on: ubuntu-latest

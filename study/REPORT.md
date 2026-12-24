@@ -93,6 +93,23 @@ The two checks answer different questions. The reconciliation asks whether the w
 
 Lint is blind to an error copied down a whole column, and to a cell that is not part of a block. It points at cells that look wrong; whether they are wrong stays with the person who reads them.
 
+### The lint on other people's workbooks
+
+The eleven workbooks are built by scripts. `study/field.py` lints 1,154 that people made: the source files of [Finch](https://huggingface.co/datasets/FinWorkBench/Finch) (largely from the Enron and EUSES corpora), the reference files of [GDPval](https://huggingface.co/datasets/openai/gdpval) and the forum workbooks of [SpreadsheetBench](https://huggingface.co/datasets/KAKA22/SpreadsheetBench). Nothing is planted, so there is no right answer to score against, only how much the lint says and about what.
+
+- **530 have formulas, 2,001,962 in all**; a few large files that are versions of one another hold most of them.
+- **141 cells in 37 workbooks break the pattern around them**, 103 once versions of the same file are counted once ([list](results/field.csv)). All were read one by one: each does differ from its neighbours, some clearly on purpose. Whether one is a mistake is for its author to say, so no precision is claimed.
+- **26 of the 103 are the neighbour's formula with a small number added at the end**, a figure nudged by hand.
+- **213,744 cells in error make 194 entries**: one copied formula with one error counts once, and a cell in error only because a cell it reads is does not count.
+
+| Collection | Files | With formulas | Formulas | Flagged | Differs | Typed number | Short total | Errors | Cells in error |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Finch | 141 | 111 | 1,820,175 | 23 | 56 | 46 | 0 | 82 | 207,762 |
+| GDPval | 101 | 46 | 4,129 | 6 | 1 | 16 | 2 | 0 | 0 |
+| SpreadsheetBench | 912 | 373 | 177,658 | 8 | 5 | 15 | 0 | 112 | 5,982 |
+
+The first run, with the rules of version 0.6.0, gave 234 such cells. Reading them led to three rules: a running series may restart anywhere, plain arithmetic on typed numbers is not a pattern, and a form that comes back four times in its line is a pattern of its own. The rules were therefore tuned on these files, and the count describes them rather than predicting a rate elsewhere. On the 540 planted errors they change nothing.
+
 ### By workbook
 
 | Workbook | Checks | Formulas | Reached | Planted | Changed a value | Caught | Got through |
@@ -201,5 +218,6 @@ pip install -e ".[test]"         # and LibreOffice on PATH
 python study/run.py              # about an hour on four cores; writes study/results/
 python study/diff_run.py         # a few minutes; the same errors seen by excel-twin diff
 python study/lint_run.py         # a few minutes; the same errors seen by excel-twin lint
-python study/report.py           # writes this file and web/study.json
+python study/field.py DIR        # downloads other people's workbooks into DIR and lints them
+python study/report.py           # writes this file, web/study.json and the article
 ```

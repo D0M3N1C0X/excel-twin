@@ -44,6 +44,7 @@ def data(found: Lint, formulas: Mapping[tuple[str, str], str], values: Values, f
     for x in found.findings:
         k = (x.sheet, x.cell)
         marks[k] = 0 if x.kind in MISTAKES else marks.get(k, 1)
+        marks.update({(x.sheet, c): 0 for c in x.copies})
     cells: dict[str, dict[tuple[int, int], int]] = {}
     for k, v in values.items():
         if k not in formulas and v is not None and v != "":
@@ -69,13 +70,14 @@ def data(found: Lint, formulas: Mapping[tuple[str, str], str], values: Values, f
     findings = [{"sheet": names.get(x.sheet, x.sheet), "cell": x.cell, "kind": x.kind, "axis": x.axis,
                  "here": _here(x, values, formulas), "other": x.other,
                  "left": x.detail.rpartition(" leaves out ")[2] if x.kind == "short_total" else "",
-                 "value": str(values.get((x.sheet, x.cell), "")) if x.kind == "error" else "", "fix": x.fix}
+                 "value": str(values.get((x.sheet, x.cell), "")) if x.kind == "error" else "", "fix": x.fix,
+                 "copies": len(x.copies)}
                 for x in found.mistakes]
     groups = [{"sheet": names.get(s, s), "cells": c, "n": n, "typed": typed, "formula": f}
               for s, c, n, typed, f in found.note_groups()]
     return {"file": file, "lang": lang, "version": __version__, "formulas": found.formulas,
-            "mistakes": len(found.mistakes), "notes": len(found.notes), "sheets": sheets, "findings": findings,
-            "groups": groups}
+            "mistakes": len(found.mistakes), "notes": len(found.notes), "inherited": found.inherited,
+            "sheets": sheets, "findings": findings, "groups": groups}
 
 
 def dumps(content: dict[str, Any]) -> str:
