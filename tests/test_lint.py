@@ -114,11 +114,13 @@ def test_cli(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     assert main(["lint", str(BOOK), "--summary", str(summary)]) == 1
     out = capsys.readouterr().out
     assert "17 formulas read: 4 likely mistakes; numbers typed in 7 formulas, in 1 place" in out
-    assert "Orders!D9  total leaves out cells: =SUM(D2:D7) leaves out D8" in out and "E2:E8" not in out
+    assert "Orders!D9  total leaves out cells: =SUM(D2:D7) leaves out D8; probably =SUM(D2:D8)" in out
+    assert "E2:E8" not in out
     assert main(["lint", str(BOOK), "--notes"]) == 1
     assert "Orders!E2:E8  number typed in a formula: 1.22 in =D2*1.22" in capsys.readouterr().out
     md = summary.read_text()
     assert md.startswith("### excel-twin lint mistakes.xlsx: 4 likely mistakes") and "| `Orders!D3` |" in md
+    assert "| `=B3*C3` |" in md
 
 
 def test_the_example_breaks_its_pattern(tmp_path: Path) -> None:
@@ -136,4 +138,40 @@ def test_vectors_for_the_page_still_match() -> None:
         assert lint.relative(c["formula"], c["col"], c["row"]) == c["relative"], c["formula"]
         assert lint.family(c["formula"]) == c["family"]
         assert lint.numbers(c["formula"]) == c["numbers"]
-    assert v["mistakes"] == [[f.sheet, f.cell, f.kind] for f in lint.lint_file(BOOK).findings]
+        rows, cols, shifted = c["shift"]
+        assert lint.shift(c["formula"], rows, cols) == shifted
+    assert v["mistakes"] == [[f.sheet, f.cell, f.kind, f.fix] for f in lint.lint_file(BOOK).findings]
+
+
+def test_each_mistake_comes_with_its_likely_fix() -> None:
+    fixes = {f.cell: (f.fix, f.other, f.axis) for f in lint.lint_file(BOOK).mistakes}
+    assert fixes == {"D3": ("=B3*C3", "=B2*C2", 0), "D6": ("=B6*C6", "=B5*C5", 0), "D9": ("=SUM(D2:D8)", "", 0),
+                     "D11": ("", "", 0)}
+
+
+@pytest.mark.parametrize(("formula", "rows", "cols", "want"), [
+    ("=B2*$C$1+Data!D2:D4&\"A1\"", 3, 1, "=C5*$C$1+Data!E5:E7&\"A1\""),
+    ("=SUM(3:$5)+Qualità!B2", 1, 1, "=SUM(4:$5)+Qualità!C3"),
+    ("=SUM($A2:A$9)+INDEX($L:$L,2)", 2, 2, "=SUM($A4:C$9)+INDEX($L:$L,2)"),
+    ("='Q1 2024'!B3*1.5", 1, 0, "='Q1 2024'!B4*1.5"),
+    ("=A1", -1, 0, None),                                   # off the top of the sheet: no fix rather than a #REF!
+    ("=XFD1", 0, 1, None),
+])
+def test_shift(formula: str, rows: int, cols: int, want: str | None) -> None:
+    assert lint.shift(formula, rows, cols) == want
+
+
+def test_a_row_of_copies_gets_the_fix_from_the_left() -> None:
+    cols = "BCDEFG"
+    formulas = {("S", f"{c}2"): f"={c}1*2" for c in cols}
+    formulas[("S", "E2")] = "=D1*2"
+    values = {("S", f"{c}1"): 1.0 for c in cols}
+    [f] = lint.lint(formulas, values).mistakes
+    assert (f.cell, f.kind, f.fix, f.axis) == ("E2", "inconsistent", "=E1*2", 1)
+
+
+def test_a_row_total_is_run_on_to_the_cell_before_it() -> None:
+    values: dict = {("S", f"{c}1"): 1.0 for c in "ABCDE"}
+    formulas = {("S", "F1"): "=SUM($A1:C1)"}
+    [f] = lint.lint(formulas, values).mistakes
+    assert (f.kind, f.fix) == ("short_total", "=SUM($A1:E1)")

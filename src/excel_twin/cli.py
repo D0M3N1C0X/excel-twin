@@ -4,6 +4,8 @@
     excel-twin coverage BOOK.xlsx [--sheet NAME] [--min SHARE]
     excel-twin diff OLD.xlsx NEW.xlsx [--summary FILE] [--all]    or    excel-twin diff BOOK.xlsx ... --git [REF]
     excel-twin example OUT.xlsx [--break]
+    excel-twin lint BOOK.xlsx [BOOK ...] [--notes] [--summary FILE] [--html FILE_OR_DIR] [--lang en|it]
+    excel-twin text BOOK.xlsx      or    excel-twin text --setup
     excel-twin recalc BOOK.xlsx OUT_DIR
     excel-twin same-as-git FILE [FILE ...] [--ref HEAD]
 """
@@ -57,6 +59,14 @@ def _main(argv: list[str] | None = None) -> int:
     li.add_argument("files", nargs="+", type=Path, metavar="BOOK")
     li.add_argument("--notes", action="store_true", help="also list the numbers typed inside formulas")
     li.add_argument("--summary", type=Path, help="append the result as Markdown to this file")
+    li.add_argument("--html", type=Path, metavar="PATH",
+                    help="write a report to send: one HTML file with the mistakes, their likely fix and a map of each "
+                         "sheet (a folder when several workbooks are given)")
+    li.add_argument("--lang", choices=("en", "it"), default="en", help="language the report opens in (default en)")
+    tx = sub.add_parser("text", help="a workbook as text, one line per cell, for git diff (textconv)")
+    tx.add_argument("workbook", type=Path, nargs="?")
+    tx.add_argument("--setup", action="store_true",
+                    help="make git diff show workbooks as text in this repository: .gitattributes and git config")
     e = sub.add_parser("example", help="write a small model with a Reconciliation sheet, to try the tool")
     e.add_argument("out", type=Path)
     e.add_argument("--break", dest="broken", action="store_true", help="with one formula typed wrong")
@@ -132,16 +142,37 @@ def _main(argv: list[str] | None = None) -> int:
     if a.command == "lint":
         from . import lint
         failed = 0
+        if a.html and len(a.files) > 1:
+            a.html.mkdir(parents=True, exist_ok=True)
         for path in a.files:
-            found = lint.lint_file(path)
+            if a.html:
+                from .report import build
+                found, page = build(path, a.lang)
+                out = a.html / f"{path.stem}.html" if len(a.files) > 1 else a.html
+                out.write_text(page, encoding="utf-8")
+            else:
+                found = lint.lint_file(path)
             if len(a.files) > 1:
                 print(f"## {path}")
             found.print(notes=a.notes)
             if a.summary:
                 with a.summary.open("a", encoding="utf-8") as f:
                     f.write(found.markdown(f"excel-twin lint {path.name}") + "\n")
+            if a.html:
+                print(f"  report -> {out}")
             failed += not found.ok
         return 1 if failed else 0
+    if a.command == "text":
+        from . import text
+        if a.setup:
+            for done in text.setup():
+                print(done)
+            return 0
+        if a.workbook is None:
+            ap.error("text needs a workbook, or --setup")
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        sys.stdout.write(text.write(a.workbook))
+        return 0
     if a.command == "recalc":
         from . import recalc
         print(f"recalculated -> {recalc.recalc(a.workbook, a.out_dir)}")

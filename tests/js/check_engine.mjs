@@ -4,7 +4,7 @@
 // cannot drift apart.
 import { readFileSync } from "node:fs";
 import { readBook, parseSheet } from "../../web/book.js";
-import { check, coverage, diffBooks, excelRound, formulaFamily, lint, references, relativeFormula, shiftFormula, typedNumbers } from "../../web/engine.js";
+import { check, coverage, diffBooks, excelRound, formulaFamily, lint, references, relativeFormula, reportData, reportHtml, shiftFormula, typedNumbers } from "../../web/engine.js";
 
 const v = JSON.parse(readFileSync(new URL("../fixtures/js_vectors.json", import.meta.url), "utf-8"));
 let checked = 0;
@@ -92,8 +92,15 @@ for (const c of lv.formulas) {
   same(relativeFormula(c.formula, c.col, c.row), c.relative, `relative ${c.formula}`);
   same(formulaFamily(c.formula), c.family, `family ${c.formula}`);
   same(typedNumbers(c.formula), c.numbers, `numbers ${c.formula}`);
+  const [rows, cols, shifted] = c.shift;
+  if (shifted !== null) same(shiftFormula(c.formula, rows, cols), shifted, `shift ${c.formula}`);
 }
 const orders = await readBook(readFileSync(new URL("../fixtures/lint/mistakes.xlsx", import.meta.url)));
-same(lint(orders.formulas, orders.values).findings.map((x) => [x.sheet, x.cell, x.kind]), lv.mistakes, "lint findings");
+const ordersLint = lint(orders.formulas, orders.values);
+same(ordersLint.findings.map((x) => [x.sheet, x.cell, x.kind, x.fix]), lv.mistakes, "lint findings");
+// the report: the same content, hence the same page, as `excel-twin lint mistakes.xlsx --html` writes
+same(reportData(orders, ordersLint, "mistakes.xlsx", "it"), lv.report, "report data");
+const template = readFileSync(new URL("../../web/report.html", import.meta.url), "utf-8");
+if (!reportHtml(template, lv.report).includes('"fix":"=B3*C3"')) throw new Error("report page without its data");
 
 console.log(`${checked} of ${checked} values agree with the Python package`);

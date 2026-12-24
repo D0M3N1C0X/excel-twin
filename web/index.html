@@ -81,6 +81,7 @@
   .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 14px; color: var(--ink-2); }
   .legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
   tr.is-hit td { background: var(--accent-wash); }
+  .fix { display: inline-flex; gap: 8px; align-items: center; } .fix code { font-family: var(--mono); font-size: 13px; color: var(--good); overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -147,7 +148,9 @@
         <h2 data-i18n="lintTitle">Mistakes the workbook shows by itself</h2>
         <p class="s-sub" data-i18n="lintSub">A model is mostly blocks of copied formulas. A cell that breaks the pattern of the cells around it is where errors hide: a formula that differs from its column, a number typed over formulas, a total that leaves out a row.</p>
         <div class="s-table-wrap"><table class="s-table" id="lint"></table></div>
-        <div class="s-actions"><button type="button" class="s-btn is-small" id="more-lint" data-i18n="more">Show more</button></div>
+        <div class="s-actions"><button type="button" class="s-btn is-small" id="more-lint" data-i18n="more">Show more</button>
+          <button type="button" class="s-btn is-small" id="lint-report" data-i18n="report">Download the report (HTML)</button></div>
+        <p class="note" data-i18n="reportNote">One file with the mistakes, their likely fix and a map of each sheet, to send to whoever owns the workbook. It opens in any browser, offline.</p>
         <details class="notes" id="lint-notes-wrap">
           <summary id="lint-notes-sum"></summary>
           <p class="note" data-i18n="notesSub">A number written inside a formula is invisible to whoever reads the sheet and is easy to forget when it changes. Putting it in a labelled cell is safer. These are notes, not mistakes.</p>

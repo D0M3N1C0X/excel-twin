@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="excel-twin">
+<title>excel-twin report</title>
+<!--
+  An excel-twin lint report: one file, nothing loaded from outside it, readable offline and printable.
+  `excel-twin lint BOOK.xlsx --html report.html` and the browser demo both write it, from this same template, with the
+  findings in the script element "report-data" below. The text in that element is data: the page only displays it.
+-->
+<style>
+:root {
+  --bg: #f5f5f7; --surface: #ffffff; --surface-2: #fbfbfd; --ink: #1d1d1f; --ink-2: #424245; --muted: #6e6e73;
+  --line: #d2d2d7; --line-soft: #e8e8ed; --accent: #0066cc; --accent-wash: #e8f1fb;
+  --good: #17783a; --good-wash: #e6f4ea; --warn: #9a5b00; --warn-wash: #fff4e0; --bad: #c1272d; --bad-wash: #fdecec;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000; --surface: #1c1c1e; --surface-2: #2c2c2e; --ink: #f5f5f7; --ink-2: #d1d1d6; --muted: #98989d;
+    --line: #3a3a3c; --line-soft: #2c2c2e; --accent: #4da3ff; --accent-wash: #0d2540;
+    --good: #4cd964; --good-wash: #10301a; --warn: #ffb340; --warn-wash: #3a2a0c; --bad: #ff6961; --bad-wash: #3d1414;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+main { max-width: 1080px; margin: 0 auto; padding: 28px 20px 48px; }
+a { color: var(--accent); text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+.brand { font-weight: 600; font-size: 15px; color: var(--muted); }
+.lang { display: inline-flex; background: var(--line-soft); border-radius: 999px; padding: 3px; }
+.lang button { font: 600 14px var(--font); border: 0; background: transparent; color: var(--ink-2); min-height: 34px; padding: 0 14px; border-radius: 999px; cursor: pointer; }
+.lang button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+h1 { font-size: 34px; line-height: 1.15; letter-spacing: -.02em; margin: 0 0 6px; }
+h2 { font-size: 22px; margin: 0 0 4px; letter-spacing: -.01em; }
+.file { color: var(--muted); margin: 0 0 22px; overflow-wrap: anywhere; }
+.card { background: var(--surface); border-radius: 18px; padding: 22px; margin: 0 0 18px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.06); }
+.sub { color: var(--muted); margin: 0 0 14px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.kpi { background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 12px; padding: 12px 14px; }
+.kpi .k { color: var(--muted); font-size: 14px; }
+.kpi .v { font-size: 28px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.kpi.bad .v { color: var(--bad); } .kpi.good .v { color: var(--good); }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: 13px; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 10px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+td.f { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; min-width: 9em; }
+.tag { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.tag.bad { background: var(--bad-wash); color: var(--bad); } .tag.warn { background: var(--warn-wash); color: var(--warn); }
+.fix { display: flex; gap: 8px; align-items: flex-start; }
+.fix code { font-family: var(--mono); font-size: 13px; color: var(--good); overflow-wrap: anywhere; }
+.copy { font: 600 12px var(--font); border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 2px 10px; cursor: pointer; white-space: nowrap; }
+.none { color: var(--muted); }
+.map { display: block; max-width: 100%; image-rendering: pixelated; margin: 10px 0 8px; }
+.pick { float: right; font-size: 14px; color: var(--muted); }
+.pick select { font: 15px var(--font); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; margin-left: 6px; max-width: 60vw; }
+@media (max-width: 680px) { .pick { float: none; display: block; margin-bottom: 10px; } }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-2); padding: 0; margin: 0; list-style: none; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.tip { min-height: 1.5em; font-family: var(--mono); font-size: 13px; color: var(--ink-2); }
+details summary { cursor: pointer; font-weight: 600; }
+footer { color: var(--muted); font-size: 14px; margin-top: 26px; }
+@media (max-width: 680px) {
+  h1 { font-size: 28px; } .card { padding: 18px 16px; }
+  table.list thead { display: none; }
+  table.list tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+  table.list td { display: block; border: 0; padding: 3px 0; min-width: 0; }
+  table.list td[data-h]::before { content: attr(data-h); display: block; color: var(--muted); font: 600 12px var(--font); }
+  table.list td.where { font-weight: 600; }
+}
+@media print {
+  body { background: #fff; } .card { box-shadow: none; border: 1px solid #ddd; break-inside: avoid; }
+  .lang, .copy, .tip { display: none; } details { display: block; } details > * { display: block; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header><span class="brand">excel-twin</span>
+    <span class="lang" role="group" aria-label="Language"><button type="button" data-lang="en">EN</button><button type="button" data-lang="it">IT</button></span>
+  </header>
+  <h1 id="title">excel-twin report</h1>
+  <p class="file" id="file"></p>
+  <section class="card" id="summary"></section>
+  <section class="card" id="mistakes"></section>
+  <div id="maps"></div>
+  <section class="card" id="notes" hidden></section>
+  <footer id="foot"></footer>
+</main>
+<script id="report-data" type="application/json">__EXCEL_TWIN_REPORT__</script>
+<script>
+"use strict";
+const TEXT = {
+  en: {
+    title: "excel-twin report", empty: "This report has no workbook in it yet. Open one in the demo and download its report.",
+    demo: "Open the demo", bad: "{n} likely mistakes", bad1: "One likely mistake", ok: "No likely mistake",
+    sub: "Cells that break the pattern of the cells around them: a formula unlike its copies, a number typed among formulas, a total that stops short, a formula error. No figure is compared with a model, so a block that is wrong all the way through is not found.",
+    kSheets: "Sheets", kFormulas: "Formulas", kMistakes: "Likely mistakes", kTyped: "Numbers in formulas",
+    listTitle: "Likely mistakes", listNone: "No cell breaks the pattern of the cells around it.",
+    hSheet: "Sheet", hCell: "Cell", hProblem: "Problem", hHere: "This cell", hNext: "Next to it", hFix: "Probably",
+    p_inconsistent0: "Differs from the formula above", p_inconsistent1: "Differs from the formula to the left",
+    p_pasted0: "A number among formulas", p_pasted1: "A number among formulas", p_short_total: "Total leaves out {left}",
+    p_error: "Formula error", gives: "gives {v}", copy: "Copy", copied: "Copied",
+    pick: "Sheet", mapTitle: "Map of {sheet}", mapCells: "{rows} rows × {cols} columns", mapSub: "One square per cell. Hover a square to see the cell.",
+    mapMistakes: "{m} likely mistakes on this sheet", mapMistakes1: "One likely mistake on this sheet", mapMistakes0: "No likely mistake on this sheet",
+    mMistake: "Likely mistake", mNote: "Number typed in a formula", mFormula: "Formula", mNumber: "Number", mText: "Text",
+    notesTitle: "Numbers typed inside formulas", notesSub: "Not mistakes: assumptions written into formulas, which no reader sees and nobody updates. Worth moving to a cell of their own.",
+    hCells: "Cells", hNumbers: "Numbers", hFormula: "Formula",
+    foot: "Written by excel-twin {v}. The workbook was read on the computer that made this report; nothing was uploaded.",
+  },
+  it: {
+    title: "Rapporto excel-twin", empty: "Questo rapporto non contiene ancora un foglio. Aprine uno nella demo e scarica il rapporto.",
+    demo: "Apri la demo", bad: "{n} probabili errori", bad1: "Un probabile errore", ok: "Nessun probabile errore",
+    sub: "Celle che rompono lo schema delle celle vicine: una formula diversa dalle sue copie, un numero scritto tra le formule, un totale che si ferma prima, un errore di formula. Nessuna cifra viene confrontata con un modello, quindi un blocco sbagliato dall'inizio alla fine non viene trovato.",
+    kSheets: "Fogli", kFormulas: "Formule", kMistakes: "Probabili errori", kTyped: "Numeri nelle formule",
+    listTitle: "Probabili errori", listNone: "Nessuna cella rompe lo schema delle celle vicine.",
+    hSheet: "Foglio", hCell: "Cella", hProblem: "Problema", hHere: "Questa cella", hNext: "Accanto", hFix: "Probabilmente",
+    p_inconsistent0: "Diversa dalla formula sopra", p_inconsistent1: "Diversa dalla formula a sinistra",
+    p_pasted0: "Un numero tra le formule", p_pasted1: "Un numero tra le formule", p_short_total: "Il totale lascia fuori {left}",
+    p_error: "Errore di formula", gives: "dà {v}", copy: "Copia", copied: "Copiata",
+    pick: "Foglio", mapTitle: "Mappa di {sheet}", mapCells: "{rows} righe × {cols} colonne", mapSub: "Un quadrato per cella. Passa sopra un quadrato per vedere la cella.",
+    mapMistakes: "{m} probabili errori in questo foglio", mapMistakes1: "Un probabile errore in questo foglio", mapMistakes0: "Nessun probabile errore in questo foglio",
+    mMistake: "Probabile errore", mNote: "Numero scritto in una formula", mFormula: "Formula", mNumber: "Numero", mText: "Testo",
+    notesTitle: "Numeri scritti dentro le formule", notesSub: "Non sono errori: ipotesi scritte nelle formule, che nessun lettore vede e nessuno aggiorna. Conviene spostarle in una cella a parte.",
+    hCells: "Celle", hNumbers: "Numeri", hFormula: "Formula",
+    foot: "Scritto da excel-twin {v}. Il foglio è stato letto sul computer che ha prodotto il rapporto; non è stato caricato nulla.",
+  },
+};
+const KINDS = ["mistake", "note", "formula", "number", "text"];
+const ALPHA = { formula: 0.55, text: 0.3 };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+let data = null, sheet = null;
+try { data = JSON.parse($("report-data").textContent); } catch { data = null; }
+if (!data || typeof data !== "object" || !Array.isArray(data.sheets)) data = null;
+let lang = data && TEXT[data.lang] ? data.lang : (navigator.language || "en").slice(0, 2) === "it" ? "it" : "en";
+const t = (k, p = {}) => (TEXT[lang][k] ?? TEXT.en[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => p[n] ?? "");
+const num = (n) => new Intl.NumberFormat(lang === "it" ? "it-IT" : "en-GB").format(n);
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const colours = () => ({ mistake: css("--bad"), note: css("--warn"), formula: css("--accent"), number: css("--muted"), text: css("--ink-2"), empty: css("--surface-2") });
+const letters = (n) => { let s = ""; while (n) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = (n - 1 - r) / 26; } return s; };
+const problem = (x) => x.kind === "short_total" ? t("p_short_total", { left: x.left }) : x.kind === "error" ? t("p_error") : t(`p_${x.kind}${x.axis || 0}`);
+
+function draw() {
+  document.documentElement.lang = lang;
+  for (const b of document.querySelectorAll(".lang button")) b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
+  if (!data) {
+    $("title").textContent = t("title");
+    $("summary").innerHTML = `<p>${esc(t("empty"))}</p><p><a href="https://d0m3n1c0x.github.io/excel-twin/tool/">${esc(t("demo"))}</a></p>`;
+    $("mistakes").hidden = true;
+    return;
+  }
+  document.title = `${t("title")} · ${data.file}`;
+  const m = data.mistakes, findings = data.findings;
+  $("title").textContent = m === 0 ? t("ok") : m === 1 ? t("bad1") : t("bad", { n: num(m) });
+  $("file").textContent = data.file;
+  const kpi = (k, v, cls = "") => `<div class="kpi ${cls}"><div class="k">${esc(t(k))}</div><div class="v">${esc(num(v))}</div></div>`;
+  $("summary").innerHTML = `<p class="sub">${esc(t("sub"))}</p><div class="kpis">${kpi("kSheets", data.sheets.length)}${kpi("kFormulas", data.formulas)}`
+    + `${kpi("kMistakes", m, m ? "bad" : "good")}${kpi("kTyped", data.notes)}</div>`;
+  $("mistakes").innerHTML = `<h2>${esc(t("listTitle"))}</h2>` + (findings.length
+    ? `<div class="scroll"><table class="list"><thead><tr><th>${esc(t("hCell"))}</th><th>${esc(t("hProblem"))}</th><th>${esc(t("hHere"))}</th><th>${esc(t("hNext"))}</th><th>${esc(t("hFix"))}</th></tr></thead><tbody>`
+      + findings.map((x, i) => `<tr><td class="where">${esc(x.sheet)}!${esc(x.cell)}</td><td><span class="tag bad">${esc(problem(x))}</span></td>`
+        + `<td class="f" data-h="${esc(t("hHere"))}">${esc(x.here)}</td>`
+        + (x.kind === "short_total" ? "<td></td>" : `<td class="f" data-h="${esc(t("hNext"))}">${esc(x.kind === "error" ? t("gives", { v: x.value }) : x.other)}</td>`)
+        + `<td${x.fix ? ` data-h="${esc(t("hFix"))}"` : ""}>${x.fix ? `<div class="fix"><code>${esc(x.fix)}</code><button type="button" class="copy" data-fix="${i}">${esc(t("copy"))}</button></div>` : ""}</td></tr>`).join("")
+      + "</tbody></table></div>"
+    : `<p class="none">${esc(t("listNone"))}</p>`);
+  if (sheet == null || !data.sheets[sheet]) {
+    // open on the sheet with the most mistakes, else the one with the most cells
+    const size = (s) => s.runs.reduce((a, r) => a + r[2], 0);
+    sheet = data.sheets.map((s, i) => i).sort((a, b) => data.sheets[b].mistakes - data.sheets[a].mistakes || size(data.sheets[b]) - size(data.sheets[a]))[0] ?? null;
+  }
+  $("maps").innerHTML = sheet == null ? "" : [data.sheets[sheet]].map((s) => {
+    const n = s.mistakes, i = sheet;
+    const pick = data.sheets.length > 1 ? `<label class="pick">${esc(t("pick"))} <select id="pick">${data.sheets.map((x, j) => `<option value="${j}"${j === i ? " selected" : ""}>${esc(x.name)}${x.mistakes ? ` (${esc(num(x.mistakes))})` : ""}</option>`).join("")}</select></label>` : "";
+    return `<section class="card">${pick}<h2>${esc(t("mapTitle", { sheet: s.name }))}</h2><p class="sub">${esc(t("mapCells", { rows: num(s.rows), cols: num(s.cols) }))} · `
+      + `${esc(n === 0 ? t("mapMistakes0") : n === 1 ? t("mapMistakes1") : t("mapMistakes", { m: num(n) }))}. ${esc(t("mapSub"))}</p>`
+      + `<canvas class="map" data-sheet="${i}" role="img" aria-label="${esc(t("mapTitle", { sheet: s.name }))}"></canvas><div class="tip" aria-live="polite"></div>`
+      + `<ul class="legend">${KINDS.filter((k) => s.runs.some((r) => KINDS[r[3]] === k)).map((k) => `<li><i style="background:var(--${{ mistake: "bad", note: "warn", formula: "accent", number: "muted", text: "ink-2" }[k]});opacity:${ALPHA[k] ?? 1}"></i>${esc(t(`m${k[0].toUpperCase()}${k.slice(1)}`))}</li>`).join("")}</ul></section>`;
+  }).join("");
+  for (const c of document.querySelectorAll("canvas.map")) paint(c);
+  const groups = data.groups;
+  $("notes").hidden = !groups.length;
+  $("notes").innerHTML = groups.length ? `<details><summary>${esc(t("notesTitle"))} (${esc(num(data.notes))})</summary><p class="sub">${esc(t("notesSub"))}</p>`
+    + `<div class="scroll"><table><thead><tr><th>${esc(t("hSheet"))}</th><th>${esc(t("hCells"))}</th><th>${esc(t("hNumbers"))}</th><th>${esc(t("hFormula"))}</th></tr></thead><tbody>`
+    + groups.map((g) => `<tr><td>${esc(g.sheet)}</td><td>${esc(g.cells)}</td><td><span class="tag warn">${esc(g.typed)}</span></td><td class="f">${esc(g.formula)}</td></tr>`).join("")
+    + "</tbody></table></div></details>" : "";
+  $("foot").innerHTML = `${esc(t("foot", { v: data.version }))} <a href="https://github.com/D0M3N1C0X/excel-twin">github.com/D0M3N1C0X/excel-twin</a>`;
+}
+
+function paint(canvas) {
+  const s = data.sheets[Number(canvas.dataset.sheet)];
+  const width = Math.min(canvas.parentElement.clientWidth - 44 || 900, 1040);
+  const w = Math.max(2, Math.min(16, Math.floor(width / Math.max(s.cols, 1))));
+  // a long sheet is squeezed to 1,400 pixels: several rows share a pixel rather than the page running for metres
+  const h = Math.min(w, 1400 / Math.max(s.rows, 1));
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, s.cols * w) * dpr; canvas.height = Math.max(1, Math.ceil(s.rows * h)) * dpr;
+  canvas.style.width = `${s.cols * w}px`; canvas.style.height = `${Math.ceil(s.rows * h)}px`;
+  const g = canvas.getContext("2d"), col = colours(), gx = w >= 6 ? 1 : 0, gy = h >= 6 ? 1 : 0;
+  g.scale(dpr, dpr);
+  g.fillStyle = col.empty; g.fillRect(0, 0, s.cols * w, s.rows * h);
+  const painted = new Set();     // when rows share a pixel, the first one paints it, so colours do not stack up
+  for (const [r, c, n, k] of s.runs) {
+    const kind = KINDS[k], y = h < 1 ? Math.floor((r - 1) * h) : (r - 1) * h;
+    g.fillStyle = col[kind]; g.globalAlpha = ALPHA[kind] ?? 1;
+    for (let i = 0; i < n; i++) {
+      if (h < 1) { const id = (c + i) * 2000 + y; if (painted.has(id)) continue; painted.add(id); }
+      g.fillRect((c - 1 + i) * w, y, w - gx, Math.max(h - gy, 1));
+    }
+  }
+  g.globalAlpha = 1; g.fillStyle = col.mistake;
+  // a mistake is never drawn less than four pixels tall, so one stays visible among thousands of rows
+  for (const [r, c, n, k] of s.runs) if (k === 0) for (let i = 0; i < n; i++) { const th = Math.max(h, 4); g.fillRect((c - 1 + i) * w, (r - 1) * h - (th - h) / 2, w - gx, th - gy); }
+  canvas.onmousemove = (ev) => {
+    const box = canvas.getBoundingClientRect();
+    const c = Math.floor((ev.clientX - box.left) / w) + 1, r = Math.floor((ev.clientY - box.top) / h) + 1;
+    const run = s.runs.find(([rr, cc, n]) => rr === r && c >= cc && c < cc + n);
+    const ref = `${letters(c)}${r}`, f = data.findings.find((x) => x.sheet === s.name && x.cell === ref);
+    canvas.nextElementSibling.textContent = run ? `${ref} · ${f ? problem(f) : t(`m${KINDS[run[3]][0].toUpperCase()}${KINDS[run[3]].slice(1)}`)}` : ref;
+  };
+}
+
+document.addEventListener("change", (ev) => { if (ev.target.id === "pick") { sheet = Number(ev.target.value); draw(); } });
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  if (b.dataset.lang) { lang = b.dataset.lang; draw(); return; }
+  if (b.dataset.fix != null) {
+    try { await navigator.clipboard.writeText(data.findings[Number(b.dataset.fix)].fix); b.textContent = t("copied"); } catch { /* the text stays selectable */ }
+  }
+});
+let resized = 0;
+window.addEventListener("resize", () => { clearTimeout(resized); resized = setTimeout(() => { if (data) for (const c of document.querySelectorAll("canvas.map")) paint(c); }, 150); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => { if (data) for (const c of document.querySelectorAll("canvas.map")) paint(c); });
+draw();
+</script>
+</body>
+</html>

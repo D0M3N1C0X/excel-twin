@@ -30,4 +30,4 @@ __all__ = ["ERRORS", "Coverage", "Diff", "Layout", "Lint", "Reconciliation", "Re
            "count_checks", "coverage", "diff", "differences", "excel_round", "formulas_from_file", "labelled_rows",
            "lint", "mutate",
            "normalise", "same_content", "UnreadableWorkbook", "values_from_formulas", "values_from_saved"]
-__version__ = "0.5.0"
+__version__ = "0.6.0"

@@ -51,7 +51,9 @@ anywhere holds a formula error (`#REF!`, `#DIV/0!`, …).
 | `coverage` | Which formulas the Reconciliation sheet reaches, following references and defined names back from every checked cell, and which it never compares |
 | `write` | `Reconciliation`: builds the sheet from (cell, Python value) pairs, with formulas, match column and summary |
 | `example` | The payroll behind `excel-twin example`, built right or with one formula typed wrong |
-| `lint` | Mistakes any workbook shows by itself: a formula that breaks its block, a number among copied formulas, a short total, formula errors; numbers typed inside formulas as notes |
+| `lint` | Mistakes any workbook shows by itself: a formula that breaks its block, a number among copied formulas, a short total, formula errors, each with the formula the cell should probably hold; numbers typed inside formulas as notes |
+| `report` | The lint as one HTML file to send: the mistakes with their likely fix and a map of each sheet, readable offline |
+| `text` | A workbook as text, one line per cell, so `git diff` shows which cells changed instead of "Binary files differ" |
 | `diff` | What changed between two versions of a workbook, cell by cell; fails when a formula was pasted over, overwritten or deleted |
 | `mutate` | Plants one known error in a copy (seven kinds, from a range one row short to a value pasted over its formula), to measure what the check can see |
 
@@ -98,21 +100,44 @@ through, and gave **no false alarm in the 445,076 formulas** of the eleven workb
 ### Any workbook, no setup
 
 ```bash
-pip install "excel-twin[formulas] @ git+https://github.com/D0M3N1C0X/excel-twin@v0.5.0"
+pip install "excel-twin[formulas] @ git+https://github.com/D0M3N1C0X/excel-twin@v0.6.0"
 excel-twin lint model.xlsx              # likely mistakes, cell by cell; exit code 1 when there are any
 excel-twin lint model.xlsx --notes      # also the numbers typed inside formulas (=B3*1.22), grouped by block
+excel-twin lint model.xlsx --html report.html   # the same as one page to send, with a map of each sheet
 ```
 
 ```text
 17 formulas read: 4 likely mistakes; numbers typed in 7 formulas, in 1 place
-  Orders!D3  differs from the formulas around it: =B3*C2, where the cell above holds =B2*C2
-  Orders!D6  a number where the column has formulas: 20, where the cell above holds =B5*C5
-  Orders!D9  total leaves out cells: =SUM(D2:D7) leaves out D8
+  Orders!D3  differs from the formulas around it: =B3*C2, where the cell above holds =B2*C2; probably =B3*C3
+  Orders!D6  a number where the column has formulas: 20, where the cell above holds =B5*C5; probably =B6*C6
+  Orders!D9  total leaves out cells: =SUM(D2:D7) leaves out D8; probably =SUM(D2:D8)
   Orders!D11  formula error: =1/(B11) gives #DIV/0!
 ```
 
-Or drop the file on the [browser demo](https://d0m3n1c0x.github.io/excel-twin/tool/), which shows the same list and a
-map of each sheet you can download as an image. Nothing is uploaded.
+The "probably" is the formula of the cell above (or to the left) filled into this one, exactly as Excel would fill
+it, or the total run on to the cell before it. It is offered only where the pattern around the cell says so.
+
+The report (`--html`, `--lang it` for Italian) is a single file that opens in any browser, offline, with nothing to
+install: send it to whoever owns the workbook. Or drop the file on the
+[browser demo](https://d0m3n1c0x.github.io/excel-twin/tool/), which shows the same list, a copy button for each fix,
+the map, and downloads the same report, byte for byte. Nothing is uploaded.
+
+### See what changed in `git diff`
+
+```bash
+excel-twin text --setup      # once per clone: .gitattributes (commit it) and a line of git config
+git diff                     # now cell by cell, instead of "Binary files differ"
+```
+
+```diff
+ Payroll!A10  Total cost
+-Payroll!G10  =ROUND(SUM(E5:G8),2)  → 70130.38
++Payroll!G10  70130.38
+```
+
+Each line is a cell: a formula with the value it last showed after the arrow, or a constant. Above, a total was
+pasted over its formula: the same number, and the formula is gone. `git log -p` and pull request reviews in your
+editor read workbooks the same way. `excel-twin diff` sorts the same changes and fails on a lost formula.
 
 ### Try the reconciliation in one minute
 
@@ -169,7 +194,7 @@ excel-twin diff deliverables/*.xlsx --git                # the same, against the
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/D0M3N1C0X/excel-twin
-  rev: v0.5.0
+  rev: v0.6.0
   hooks:
     - id: excel-twin-diff      # refuses a commit in which a workbook lost a formula
     - id: excel-twin-lint      # refuses a commit in which a workbook shows a likely mistake
@@ -178,7 +203,7 @@ excel-twin diff deliverables/*.xlsx --git                # the same, against the
 ### On every push, as a GitHub Action
 
 ```yaml
-- uses: D0M3N1C0X/excel-twin@v0.5.0
+- uses: D0M3N1C0X/excel-twin@v0.6.0
   with:
     workbooks: deliverables/*.xlsx
     min-coverage: "0.9"          # optional
@@ -227,6 +252,8 @@ find the same formulas and the same values in every one; the shapes that once br
 - Dynamic-array functions are not supported by `formulas`; the repositories above avoid them on purpose.
 - A reconciliation checks consistency, not correctness: if the model and the workbook share a wrong assumption, both
   agree and the check passes.
+- A suggested fix assumes the block is right and the cell is wrong. When the cell is the one that is right (a
+  deliberate exception), the fix is wrong: read it as a question, never apply it blindly.
 - Files openpyxl cannot read are refused with the reason and what to do, never read as empty: password-protected
   workbooks, the old .xls format, Strict Open XML and packages that keep the workbook outside `xl/`. The browser
   demo reads the last two as they are.
