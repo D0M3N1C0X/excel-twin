@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- `excel-twin example plan.xlsx --plan` writes a monthly sales plan with no Reconciliation sheet and three slips
+  planted where a reviewer would not look (a formula copied from the wrong row, a month typed over its formula, a
+  total one line short), plus a growth rate typed into one row. It is the first example in the demo, the one in the
+  recording on the new front page, and a fixture (`tests/fixtures/lint/plan.xlsx`) the page and the package must
+  report the same way.
+- Fixed: a cell out of pattern both down its column and along its row was reported against the cell above in one run
+  and the cell to the left in the next, because `lint` walked its lines in the order of a Python set. Columns now come
+  first in both the package and the page, and the parity check compares the neighbour too (1,227 public workbooks
+  and the 11 portfolio ones: the same on all).
+- The numbers typed in formulas are now grouped along a row as well as down a column: a rate typed into twelve
+  months is one note (`D14:N14 ... (and the cells to the right)`), not twelve.
+- A front page at <https://d0m3n1c0x.github.io/excel-twin/>, with a 19-second recording of the demo; the demo moves to
+  `/tool/` as before. The README opens with the same recording.
+
 ## 0.6.0 — 2026-12-24
 
 - Every likely mistake now comes with the formula the cell should probably hold (`Finding.fix`): the formula of the

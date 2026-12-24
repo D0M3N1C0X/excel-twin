@@ -194,33 +194,38 @@ class Lint:
         return self.sheet_names.get(sheet, sheet)
 
     def note_groups(self) -> list[tuple[str, str, int, str, str]]:
-        """The numbers typed in formulas, one entry per run of cells in a column with the same numbers (a copied
-        formula is one entry, not forty): (sheet, first:last cell, cells, numbers, formula of the first cell)."""
-        out: list[tuple[str, str, int, str, str]] = []
-        runs: dict[tuple[str, int, str], tuple[str, int, int, str]] = {}      # -> (first, last row, count, example)
-
-        def close(k: tuple[str, int, str], run: tuple[str, int, int, str]) -> None:
-            first, last, n, formula = run
-            out.append((k[0], first if n == 1 else f"{first}:{column_letters(k[1])}{last}", n, k[2], formula))
-
+        """The numbers typed in formulas, one entry per run of copies (a formula copied down forty rows, or across
+        twelve months, is one entry): (sheet, first:last cell, cells, numbers, formula of the first cell). Runs down
+        a column are taken first; the cells left alone are then joined along their row."""
+        down: list[_Run] = []
+        open_: dict[tuple[str, int, str], _Run] = {}
         for f in self.notes:
             col, row = split(f.cell)
             typed, _, formula = f.detail.partition(" in ")
-            k = (f.sheet, col, typed)
-            run = runs.get(k)
-            if run and run[1] == row - 1:
-                runs[k] = (run[0], row, run[2] + 1, run[3])
+            run = open_.get((f.sheet, col, typed))
+            if run and run.row2 == row - 1:
+                run.row2 = row
             else:
-                if run:
-                    close(k, run)
-                runs[k] = (f.cell, row, 1, formula)
-        for k, run in runs.items():
-            close(k, run)
-        return sorted(out, key=lambda r: (r[0], split(r[1].split(":")[0])[::-1]))
+                run = open_[(f.sheet, col, typed)] = _Run(f.sheet, typed, col, row, col, row, formula)
+                down.append(run)
+        across: list[_Run] = []
+        for x in sorted((r for r in down if r.row1 == r.row2), key=lambda r: (r.sheet, r.typed, r.row1, r.col1)):
+            last = across[-1] if across else None
+            if last and (last.sheet, last.typed, last.row1) == (x.sheet, x.typed, x.row1) and last.col2 == x.col1 - 1:
+                last.col2 = x.col1
+            else:
+                across.append(x)
+        runs = [r for r in down if r.row1 != r.row2] + across
+        return sorted((r.entry() for r in runs), key=lambda e: (e[0], split(e[1].split(":")[0])[::-1]))
 
     def grouped_notes(self) -> list[tuple[str, str, int, str]]:
         """``note_groups`` as text: (sheet, first:last cell, cells, "numbers in formula")."""
-        return [(s, cells, n, f"{typed} in {formula}" + (" (and the cells below)" if n > 1 else ""))
+        def more(cells: str) -> str:
+            a, _, b = cells.partition(":")
+            if not b:
+                return ""
+            return " (and the cells below)" if split(a)[0] == split(b)[0] else " (and the cells to the right)"
+        return [(s, cells, n, f"{typed} in {formula}{more(cells)}")
                 for s, cells, n, typed, formula in self.note_groups()]
 
     def lines(self, notes: bool = True) -> list[str]:
@@ -253,6 +258,23 @@ class Lint:
             f"{f'`{_cell(f.fix)}`' if f.fix else ''} |\n" for f in rows)
         more = f"\n…and {len(self.mistakes) - limit} more.\n" if len(self.mistakes) > limit else ""
         return head + table + more
+
+
+@dataclass
+class _Run:
+    """Cells with the same numbers typed in them, next to each other: a column (row1..row2) or a row (col1..col2)."""
+    sheet: str
+    typed: str
+    col1: int
+    row1: int
+    col2: int
+    row2: int
+    formula: str
+
+    def entry(self) -> tuple[str, str, int, str, str]:
+        a, b = f"{column_letters(self.col1)}{self.row1}", f"{column_letters(self.col2)}{self.row2}"
+        n = (self.row2 - self.row1 + 1) * (self.col2 - self.col1 + 1)
+        return (self.sheet, a if a == b else f"{a}:{b}", n, self.typed, self.formula)
 
 
 LABELS = {
@@ -333,7 +355,9 @@ def lint(formulas: Formulas, values: Values, sheet_names: Mapping[str, str] | No
         return any(a.sheet == key[0] and ((a.col1 <= col <= a.col2) if axis == 0 else (a.row1 <= row <= a.row2))
                    for a in references(formulas[key], key[0]))
 
-    for (_, axis, _), line in lines.items():
+    # columns before rows, so that a cell out of pattern both ways is always reported against the cell above it (a set
+    # has no fixed order: without this the choice would change from one run to the next)
+    for (_, axis, _), line in sorted(lines.items(), key=lambda item: item[0][1]):
         for i, k in line.items():
             d = form(line, i - 1)
             if d is None or form(line, i + 1) != d:

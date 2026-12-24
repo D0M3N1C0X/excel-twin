@@ -58,6 +58,9 @@ def test_the_page_vectors_still_match() -> None:
     v = json.loads((HERE / "fixtures" / "lint" / "vectors.json").read_text(encoding="utf-8"))
     formulas, values, names = lint.read(BOOK)
     assert v["report"] == report.data(lint.lint(formulas, values, names), formulas, values, BOOK.name, "it")
+    plan = BOOK.with_name("plan.xlsx")
+    formulas, values, names = lint.read(plan)
+    assert v["plan"] == report.data(lint.lint(formulas, values, names), formulas, values, plan.name, "en")
 
 
 def test_data_cannot_close_its_script_element() -> None:

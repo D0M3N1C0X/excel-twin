@@ -3,7 +3,7 @@
                                [--summary FILE]
     excel-twin coverage BOOK.xlsx [--sheet NAME] [--min SHARE]
     excel-twin diff OLD.xlsx NEW.xlsx [--summary FILE] [--all]    or    excel-twin diff BOOK.xlsx ... --git [REF]
-    excel-twin example OUT.xlsx [--break]
+    excel-twin example OUT.xlsx [--break | --plan]
     excel-twin lint BOOK.xlsx [BOOK ...] [--notes] [--summary FILE] [--html FILE_OR_DIR] [--lang en|it]
     excel-twin text BOOK.xlsx      or    excel-twin text --setup
     excel-twin recalc BOOK.xlsx OUT_DIR
@@ -69,7 +69,10 @@ def _main(argv: list[str] | None = None) -> int:
                     help="make git diff show workbooks as text in this repository: .gitattributes and git config")
     e = sub.add_parser("example", help="write a small model with a Reconciliation sheet, to try the tool")
     e.add_argument("out", type=Path)
-    e.add_argument("--break", dest="broken", action="store_true", help="with one formula typed wrong")
+    kind = e.add_mutually_exclusive_group()
+    kind.add_argument("--break", dest="broken", action="store_true", help="with one formula typed wrong")
+    kind.add_argument("--plan", action="store_true",
+                      help="a sales plan with no Reconciliation sheet and three slips, to try excel-twin lint")
     r = sub.add_parser("recalc", help="recalculate a copy with LibreOffice")
     r.add_argument("workbook", type=Path)
     r.add_argument("out_dir", type=Path)
@@ -99,7 +102,7 @@ def _main(argv: list[str] | None = None) -> int:
         return 0 if report.ok else 1
     if a.command == "example":
         from . import example
-        print(f"wrote {example.build(a.out, broken=a.broken)}")
+        print(f"wrote {example.build_plan(a.out) if a.plan else example.build(a.out, broken=a.broken)}")
         return 0
     if a.command == "coverage":
         from . import coverage

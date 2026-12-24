@@ -17,6 +17,10 @@
   <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-6e6e73">
 </p>
 
+<p align="center">
+  <a href="https://d0m3n1c0x.github.io/excel-twin/"><img src="site-assets/demo.gif" width="860" alt="The browser demo on the sales plan of excel-twin example --plan: three likely mistakes listed with the formula each cell should probably hold, the map of the sheet with the mistakes in red, and the report downloaded"></a>
+</p>
+
 ## Why this matters
 
 Finance and HR teams receive models as Excel workbooks, because that is the file they can open, audit and change.
@@ -50,7 +54,7 @@ anywhere holds a formula error (`#REF!`, `#DIV/0!`, …).
 | `determinism` | Byte-stable `.xlsx`: fixed zip timestamps and document dates, and a content comparison that ignores compression |
 | `coverage` | Which formulas the Reconciliation sheet reaches, following references and defined names back from every checked cell, and which it never compares |
 | `write` | `Reconciliation`: builds the sheet from (cell, Python value) pairs, with formulas, match column and summary |
-| `example` | The payroll behind `excel-twin example`, built right or with one formula typed wrong |
+| `example` | The payroll behind `excel-twin example`, built right or with one formula typed wrong, and the sales plan behind `--plan` |
 | `lint` | Mistakes any workbook shows by itself: a formula that breaks its block, a number among copied formulas, a short total, formula errors, each with the formula the cell should probably hold; numbers typed inside formulas as notes |
 | `report` | The lint as one HTML file to send: the mistakes with their likely fix and a map of each sheet, readable offline |
 | `text` | A workbook as text, one line per cell, so `git diff` shows which cells changed instead of "Binary files differ" |
@@ -138,6 +142,14 @@ git diff                     # now cell by cell, instead of "Binary files differ
 Each line is a cell: a formula with the value it last showed after the arrow, or a constant. Above, a total was
 pasted over its formula: the same number, and the formula is gone. `git log -p` and pull request reviews in your
 editor read workbooks the same way. `excel-twin diff` sorts the same changes and fails on a lost formula.
+
+### Try the lint in one minute
+
+```bash
+excel-twin example plan.xlsx --plan                # a sales plan with no Reconciliation sheet and three slips in it
+excel-twin lint plan.xlsx                          # H8 copied from the wrong row, K11 typed over its formula,
+                                                   # F17 a total one line short: each with its likely fix
+```
 
 ### Try the reconciliation in one minute
 

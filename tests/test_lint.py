@@ -132,6 +132,23 @@ def test_the_example_breaks_its_pattern(tmp_path: Path) -> None:
     assert [(m.cell, m.kind) for m in run(formulas_from_file(bad), {}).mistakes] == [("F7", "inconsistent")]
 
 
+def test_the_sales_plan_holds_three_slips_and_one_typed_rate(tmp_path: Path) -> None:
+    from excel_twin import example
+    path = example.build_plan(tmp_path / "plan.xlsx")
+    found = lint.lint_file(path)
+    assert [(m.cell, m.kind) for m in found.mistakes] == example.PLAN_SLIPS
+    assert [m.fix for m in found.mistakes] == ["=ROUND(G8*(1+$Q$3),0)", "=ROUND(J11*(1+$Q$3),0)", "=SUM(F3:F16)"]
+    assert found.grouped_notes() == [("PLAN", "D14:N14", 11, "1.02 in =ROUND(C14*1.02,0) (and the cells to the right)")]
+    assert path.read_bytes() == (LINT / "plan.xlsx").read_bytes()
+
+
+def test_typed_numbers_group_down_a_column_first_then_along_a_row() -> None:
+    formulas = {("S", "B2"): "=A2*1.5", ("S", "B3"): "=A3*1.5", ("S", "C5"): "=B5*0.9", ("S", "D5"): "=C5*0.9",
+                ("S", "F5"): "=E5*0.9"}
+    groups = lint.lint(formulas, {}).note_groups()
+    assert [(g[1], g[2]) for g in groups] == [("B2:B3", 2), ("C5:D5", 2), ("F5", 1)]
+
+
 def test_vectors_for_the_page_still_match() -> None:
     v = json.loads((LINT / "vectors.json").read_text(encoding="utf-8"))
     for c in v["formulas"]:

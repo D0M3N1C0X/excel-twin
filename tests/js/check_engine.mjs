@@ -100,6 +100,8 @@ const ordersLint = lint(orders.formulas, orders.values);
 same(ordersLint.findings.map((x) => [x.sheet, x.cell, x.kind, x.fix]), lv.mistakes, "lint findings");
 // the report: the same content, hence the same page, as `excel-twin lint mistakes.xlsx --html` writes
 same(reportData(orders, ordersLint, "mistakes.xlsx", "it"), lv.report, "report data");
+const plan = await readBook(readFileSync(new URL("../fixtures/lint/plan.xlsx", import.meta.url)));
+same(reportData(plan, lint(plan.formulas, plan.values), "plan.xlsx", "en"), lv.plan, "plan report data");
 const template = readFileSync(new URL("../../web/report.html", import.meta.url), "utf-8");
 if (!reportHtml(template, lv.report).includes('"fix":"=B3*C3"')) throw new Error("report page without its data");
 
