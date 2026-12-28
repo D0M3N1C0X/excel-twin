@@ -24,8 +24,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from .coverage import column_letters, column_number
 from .reconcile import DEFAULT, Layout
+from .refs import column_letters, column_number
 
 if TYPE_CHECKING:  # pragma: no cover
     from openpyxl import Workbook

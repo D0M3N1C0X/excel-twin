@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.8.0 — 2026-12-28
+
+A new engine under the same commands, tried on 6,959 public workbooks in Python and in the page.
+
+- Workbooks are read in one streaming pass (`excel_twin.workbook`) instead of twice through openpyxl. Reading and
+  linting all the files takes about a fifth of the time it took, with the same formulas, values and findings but for
+  the corrections below. Eleven files that were refused now open: Strict Open XML, packages with the workbook outside
+  `xl/`, backslashes in part names.
+- `coverage` follows what a formula reads through table columns (`Sales[Amount]`, `[@Price]`), names built on other
+  names, runs of sheets (`Jan:Mar!B3`), the cells an array formula fills, and `OFFSET` and `INDIRECT` worked out from the
+  saved values (`excel_twin.follow`). Formulas it cannot follow to the end are listed (`Coverage.unfollowed`) instead of
+  passed over. `coverage_of_file(path)` does it all from a path.
+- The lint traces an error through the same names and tables, so a cell in error only because of what it reads is no
+  longer listed as a mistake of its own.
+- The demo reads and analyses workbooks in a worker: on a workbook of 268,000 formulas the page used to freeze for over
+  three seconds, now for less than half a second. It also opens ZIP64 archives and very long sheets.
+- Fixed: a table column called `Q1` and a cell of another workbook (`[1]Data!B3`) were read as cells of this one.
+- Fixed: a copied formula that would point outside the sheet is `#REF!`, as in Excel.
+- Changed: `lint(..., book=)` and `coverage(..., book=)` take the workbook read by `workbook.read`. In the page,
+  `readBook(...).names` holds the names' text; `namesOf(book)` gives their cells.
+- Excel 4 macro sheets and chart sheets are handled as Excel lists them; a DTD in a part is refused.
+- The study's downloads are asked again when the server is busy.
+
 ## 0.7.0 — 2026-12-24
 
 - The lint was tried on 1,154 workbooks other people made (`study/field.py`; public collections, not copied here) and

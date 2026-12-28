@@ -30,18 +30,20 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .coverage import _STRING, REFERENCE, Formulas, column_letters, column_number, formulas_from_file, references
-from .evaluate import values_from_saved
+from .coverage import Formulas, references
+from .follow import Follower
 from .reconcile import ERRORS
+from .refs import TOKEN, Area, column_letters, mask, split
+from .refs import relative as relative
+from .refs import shift as shift
+from .workbook import Workbook
+from .workbook import read as read_workbook
 
 Values = Mapping[tuple[str, str], object]
 
 KINDS = ("inconsistent", "pasted", "short_total", "error", "hardcoded")
 MISTAKES = ("inconsistent", "pasted", "short_total", "error")
 
-_ADDRESS = re.compile(r"([A-Z]{1,3})(\d+)")
-_PART = re.compile(r"(\$?)([A-Z]{1,3})(\$?)(\d+)|(\$?)([A-Z]{1,3})|(\$?)(\d+)")
-_SHEET_QUOTED = re.compile(r"'(?:[^']|'')+'!")
 # A date or a time written in place (DATE(2025,10,1)) is a constant of the calendar, not an assumption to move out.
 _CALENDAR = re.compile(r"\b(?:DATE|TIME)\s*\([^()]*\)", re.I)
 # A number typed in a formula: not part of a name, a reference, a row range (3:5) or a sheet name.
@@ -49,6 +51,7 @@ _NUMBER = re.compile(r"(?<![\w.$:!\]])(\d+\.?\d*(?:E[+-]?\d+)?|\.\d+(?:E[+-]?\d+
 # Numbers that are units or counts, not assumptions: small integers (ROUND(x, 2), INDEX(r, 3), months), percent
 # and thousand scales, and calendar lengths.
 _PLAIN = {100.0, 1000.0, 7.0, 24.0, 52.0, 60.0, 360.0, 365.0, 3600.0}
+_CORNER = re.compile(r"(\$?)([A-Z]{1,3})(\$?)(\d+)")
 _SUMS = re.compile(r"^=\s*(?:SUM|SUBTOTAL\(\s*(?:9|109)\s*,)\s*\(?\s*"
                    r"(?P<a>\$?[A-Z]{1,3}\$?\d+):(?P<b>\$?[A-Z]{1,3}\$?\d+)\s*\)\s*$", re.I)
 
@@ -57,99 +60,14 @@ _SUMS = re.compile(r"^=\s*(?:SUM|SUBTOTAL\(\s*(?:9|109)\s*,)\s*\(?\s*"
 _SUBTOTAL = re.compile(r"^=\s*(?:SUM|SUBTOTAL|AVERAGE|MIN|MAX|COUNT|COUNTA)\s*\(", re.I)
 
 
-def split(cell: str) -> tuple[int, int]:
-    """"C5" -> (column 3, row 5)."""
-    m = _ADDRESS.fullmatch(cell)
-    if not m:
-        raise ValueError(cell)
-    return column_number(m.group(1)), int(m.group(2))
-
-
-def relative(formula: str, col: int, row: int) -> str:
-    """The formula as Excel's R1C1 notation writes it: every reference relative to the cell (``R[-1]C[2]``), or
-    absolute where it has a $ (``R5C3``). Two cells hold the same copied formula exactly when this text is equal."""
-    strings: list[str] = []
-
-    def keep(m: re.Match[str]) -> str:
-        strings.append(m.group(0))
-        return f'"{len(strings) - 1}"'
-
-    text = _STRING.sub(keep, formula)
-
-    def part(m: re.Match[str]) -> str:
-        if m.group(2):                                     # a cell
-            c = "C" + (str(column_number(m.group(2))) if m.group(1) else f"[{column_number(m.group(2)) - col}]")
-            r = "R" + (m.group(4) if m.group(3) else f"[{int(m.group(4)) - row}]")
-            return r + c
-        if m.group(6):                                     # a whole column
-            return "C" + (str(column_number(m.group(6))) if m.group(5) else f"[{column_number(m.group(6)) - col}]")
-        return "R" + (m.group(8) if m.group(7) else f"[{int(m.group(8)) - row}]")   # a whole row
-
-    def ref(m: re.Match[str]) -> str:
-        whole = m.group(0)
-        if ":" not in whole and not any(ch.isdigit() for ch in m.group("a")):
-            return whole                                   # a bare column letter is a name, not a reference
-        start = m.start("a") - m.start(0)
-        head, body = whole[:start], whole[start:]
-        return head.upper() + _PART.sub(part, body)
-
-    out = REFERENCE.sub(ref, text)
-    return re.sub(r'"(\d+)"', lambda m: strings[int(m.group(1))], out)
-
-
-_MOVE = re.compile(r"(\$?)([A-Z]{1,3})(\$?)(\d*)")
-_LAST_ROW, _LAST_COL = 1_048_576, 16_384
-
-
-def shift(formula: str, rows: int, cols: int) -> str | None:
-    """The formula copied ``rows`` down and ``cols`` right, the way Excel fills it: every reference without a $ moves,
-    sheet names and text stay. None when a reference would leave the sheet."""
-    pieces = _STRING.split(formula)
-    texts = _STRING.findall(formula)
-    out: list[str] = []
-
-    def move(ref: str) -> str:
-        if ref.lstrip("$").isdigit():                      # a whole row
-            if ref.startswith("$"):
-                return ref
-            n = int(ref) + rows
-            if not 1 <= n <= _LAST_ROW:
-                raise ValueError(ref)
-            return str(n)
-        m = _MOVE.fullmatch(ref)
-        if not m:
-            return ref
-        dc, letters, dr, row = m.groups()
-        c = column_number(letters) + (0 if dc else cols)
-        r = int(row) + (0 if dr else rows) if row else None
-        if not 1 <= c <= _LAST_COL or (r is not None and not 1 <= r <= _LAST_ROW):
-            raise ValueError(ref)
-        return f"{dc}{column_letters(c)}{dr}{'' if r is None else r}"
-
-    def ref(m: re.Match[str]) -> str:
-        head = f"{m.group('sheet')}!" if m.group("sheet") else ""
-        b = m.group("b")
-        return head + move(m.group("a")) + (f":{move(b)}" if b else "")
-
-    try:
-        for i, piece in enumerate(pieces):
-            out.append(REFERENCE.sub(ref, piece))
-            if i < len(texts):
-                out.append(texts[i])
-    except ValueError:
-        return None
-    return "".join(out)
-
-
 def family(formula: str) -> str:
     """The formula with every number taken out of its references, so =A5*$B$5 and =A6*$B$6 read the same."""
-    text = _STRING.sub('""', formula)
-    return REFERENCE.sub(lambda m: re.sub(r"\d+", "#", m.group(0)), text)
+    return TOKEN.sub(lambda m: '""' if m["text"] else m[0] if m["bracket"] else re.sub(r"\d+", "#", m[0]), formula)
 
 
 def numbers(formula: str) -> list[str]:
     """The numbers typed in a formula that look like assumptions (a rate, a price, a threshold), as written."""
-    text = _CALENDAR.sub("D()", _SHEET_QUOTED.sub("S!", _STRING.sub('""', formula)))
+    text = _CALENDAR.sub("D()", mask(formula))
     out = []
     for m in _NUMBER.finditer(text):
         v = float(m.group(1)) / (100 if m.group(2) else 1)
@@ -324,8 +242,8 @@ def _shown(v: object) -> str:
 
 
 def _is_number(v: object) -> bool:
-    """A number as the cell stores it; a date is one (openpyxl gives it as a date, the page as its serial number)."""
-    return isinstance(v, (int, float, datetime.date, datetime.time)) and not isinstance(v, bool)
+    """A number as the cell stores it; a date is one (the reader gives it as a date, the page as its serial number)."""
+    return isinstance(v, (int, float, datetime.date, datetime.time, datetime.timedelta)) and not isinstance(v, bool)
 
 
 def _lines(keys: Iterable[tuple[str, str]]) -> dict[tuple[str, int, int], dict[int, tuple[str, str]]]:
@@ -339,7 +257,7 @@ def _lines(keys: Iterable[tuple[str, str]]) -> dict[tuple[str, int, int], dict[i
     return out
 
 
-def _errors(formulas: Formulas, values: Values, rel: Mapping[tuple[str, str], str]
+def _errors(formulas: Formulas, values: Values, rel: Mapping[tuple[str, str], str], book: Workbook | None
             ) -> tuple[list[list[tuple[str, str]]], int]:
     """The formulas in error, one list per copied formula and error value (first cell first), and how many more cells
     are in error only because a cell they read is. When every error reads another one (a circle), all are kept."""
@@ -353,9 +271,11 @@ def _errors(formulas: Formulas, values: Values, rel: Mapping[tuple[str, str], st
         for r in cols.values():
             r.sort()
 
-    def reads_error(key: tuple[str, str]) -> bool:
+    follower = Follower(book) if book and bad else None
+
+    def in_error(key: tuple[str, str], areas: Iterable[Area]) -> bool:
         me = split(key[1])
-        for a in references(formulas[key], key[0]):
+        for a in areas:
             for col, r in rows.get(a.sheet, {}).items():
                 if a.col1 <= col <= a.col2:
                     i = bisect_left(r, a.row1)
@@ -364,6 +284,10 @@ def _errors(formulas: Formulas, values: Values, rel: Mapping[tuple[str, str], st
                         return True
         return False
 
+    def reads_error(key: tuple[str, str]) -> bool:
+        return in_error(key, references(formulas[key], key[0])) or (
+            follower is not None and in_error(key, follower.reads(formulas[key], key).areas))
+
     roots = [k for k in bad if not reads_error(k)] or bad
     groups: dict[tuple[str, str, str], list[tuple[str, str]]] = {}
     for k in sorted(roots, key=lambda k: (k[0], *split(k[1])[::-1])):
@@ -371,13 +295,20 @@ def _errors(formulas: Formulas, values: Values, rel: Mapping[tuple[str, str], st
     return list(groups.values()), len(bad) - len(roots)
 
 
-def lint(formulas: Formulas, values: Values, sheet_names: Mapping[str, str] | None = None) -> Lint:
+def lint(formulas: Formulas, values: Values, sheet_names: Mapping[str, str] | None = None,
+         book: Workbook | None = None) -> Lint:
     """Look for cells that break the pattern of their block. ``formulas`` and ``values`` are keyed like the rest of the
-    package; ``values`` are the saved values (``values_from_saved``), needed for pasted numbers, totals and errors."""
+    package; ``values`` are the saved values (``values_from_saved``), needed for pasted numbers, totals and errors.
+    With the ``book`` they come from, an error is also traced through names, tables, OFFSET and INDIRECT."""
     rel: dict[tuple[str, str], str] = {}
+    copies = book.shared if book else {}
+    same: dict[str, str] = {}                    # one object for equal texts, so that comparing them is immediate
     for key, f in formulas.items():
-        col, row = split(key[1])
-        rel[key] = relative(f, col, row)
+        first = rel.get(copies[key]) if key in copies else None
+        if first is None or f == "=#REF!":
+            text = relative(f, *split(key[1]))
+            first = same.setdefault(text, text)
+        rel[key] = first
     found: dict[tuple[str, str, str], Finding] = {}
 
     def add(key: tuple[str, str], kind: str, detail: str, fix: str = "", other: str = "", axis: int = 0) -> None:
@@ -404,12 +335,17 @@ def lint(formulas: Formulas, values: Values, sheet_names: Mapping[str, str] | No
         others = [line.get(i - 1), line.get(i + 1)]
         return any(o in rel and (rel[o] == rel[key] or family(formulas[o]) == family(formulas[key])) for o in others)
 
+    read_by: dict[tuple[str, str], list[Area]] = {}
+
     def reads_line(key: tuple[str, str], axis: int) -> bool:
         """Whether the formula reads its own column (axis 0) or row (axis 1), as a ratio or a growth rate under the
         figures it compares does."""
+        areas = read_by.get(key)
+        if areas is None:
+            areas = read_by[key] = references(formulas[key], key[0])
         col, row = split(key[1])
         return any(a.sheet == key[0] and ((a.col1 <= col <= a.col2) if axis == 0 else (a.row1 <= row <= a.row2))
-                   for a in references(formulas[key], key[0]))
+                   for a in areas)
 
     def cut_off(key: tuple[str, str], other: tuple[str, str], axis: int) -> bool:
         """Whether the neighbour's formula says nothing about this cell: a running series (the cell before, or the
@@ -424,7 +360,7 @@ def lint(formulas: Formulas, values: Values, sheet_names: Mapping[str, str] | No
         forms = Counter(rel[k] for k in line.values() if k in rel)
         for i, k in line.items():
             d = form(line, i - 1)
-            if d is None or form(line, i + 1) != d:
+            if d is None or rel.get(k) == d or form(line, i + 1) != d:
                 continue                       # the same copied formula must touch the cell on both sides ...
             if form(line, i - 2) != d and form(line, i + 2) != d:
                 continue                       # ... and run on for two cells on at least one side
@@ -433,7 +369,7 @@ def lint(formulas: Formulas, values: Values, sheet_names: Mapping[str, str] | No
             if k in rel:
                 # a form that comes back REPEATED times in the line (a quarter's cell, a block's last row) is a
                 # pattern of its own
-                if (rel[k] != d and forms[rel[k]] < REPEATED and not _SUBTOTAL.match(formulas[k])
+                if (forms[rel[k]] < REPEATED and not _SUBTOTAL.match(formulas[k])
                         and not copied_across(k, axis)
                         and not (reads_line(k, axis) and not reads_line(line[i - 1], axis))):
                     add(k, "inconsistent", f"{formulas[k]}, where the cell {NEXT[axis]} holds {formulas[line[i - 1]]}",
@@ -460,20 +396,23 @@ def lint(formulas: Formulas, values: Values, sheet_names: Mapping[str, str] | No
         if all((g in rel and rel[g] == rel.get(last)) or (last not in rel and g not in rel and _is_number(values.get(g))
                and _is_number(values.get(last))) for g in gap):
             left = gap[0][1] if len(gap) == 1 else f"{gap[0][1]}:{gap[-1][1]}"
-            end = _MOVE.fullmatch(m.group("b"))
+            end = _CORNER.fullmatch(m.group("b"))
             assert end is not None
             dc, letters, dr, _ = end.groups()
             last_col, last_row = split(gap[-1][1])
             new_end = f"{dc}{column_letters(last_col)}{dr}{last_row}"
             add(key, "short_total", f"{f} leaves out {left}", f[:m.start("b")] + new_end + f[m.end("b"):])
-    errors, inherited = _errors(formulas, values, rel)
-    for same in errors:
-        v = values[same[0]]
-        more = f" (and {len(same) - 1} {'copy' if len(same) == 2 else 'copies'})" if len(same) > 1 else ""
-        found[(*same[0], "error")] = Finding(*same[0], "error", f"{formulas[same[0]]} gives {v}{more}",
-                                             copies=tuple(k[1] for k in same[1:]))
+    errors, inherited = _errors(formulas, values, rel, book)
+    for group in errors:
+        v = values[group[0]]
+        more = f" (and {len(group) - 1} {'copy' if len(group) == 2 else 'copies'})" if len(group) > 1 else ""
+        found[(*group[0], "error")] = Finding(*group[0], "error", f"{formulas[group[0]]} gives {v}{more}",
+                                             copies=tuple(k[1] for k in group[1:]))
+    typed_in: dict[str, list[str]] = {}          # copies of one formula hold the same numbers
     for key, f in formulas.items():
-        typed = numbers(f)
+        typed = typed_in.get(rel[key])
+        if typed is None:
+            typed = typed_in[rel[key]] = numbers(f)
         if typed:
             add(key, "hardcoded", f"{', '.join(typed)} in {f}")
     order = {k: i for i, k in enumerate(KINDS)}
@@ -489,16 +428,15 @@ def lint(formulas: Formulas, values: Values, sheet_names: Mapping[str, str] | No
 def read(path: Path) -> tuple[Formulas, dict[tuple[str, str], object], dict[str, str]]:
     """A saved workbook as ``lint`` reads it: formulas, the values it last calculated, and the sheet names as written,
     in workbook order."""
-    from ._cells import load
-    wb = load(path, read_only=True)
-    try:
-        names = {ws.title.upper(): ws.title for ws in wb.worksheets}
-    finally:
-        wb.close()
-    return formulas_from_file(path), values_from_saved(path), names
+    book = read_workbook(path)
+    return book.formulas, book.values, book.titles
+
+
+def lint_book(book: Workbook) -> Lint:
+    """``lint`` on a workbook already read."""
+    return lint(book.formulas, book.values, book.titles, book)
 
 
 def lint_file(path: Path) -> Lint:
     """``lint`` on a saved workbook: its formulas and the values it last calculated."""
-    formulas, values, names = read(path)
-    return lint(formulas, values, names)
+    return lint_book(read_workbook(path))

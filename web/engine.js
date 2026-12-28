@@ -4,6 +4,11 @@
 //
 // Cells are keyed "SHEET NAME IN UPPER CASE\tA1", like the (sheet, ref) tuples of excel_twin.evaluate.
 
+import { Follower, NAME } from "./follow.js";
+import { area, cellOf, columnLetters, columnNumber, formulaFamily, found as referencesIn, mask, relativeFormula, shiftFormula } from "./refs.js";
+
+export { MAX_COL, MAX_ROW, columnLetters, columnNumber, formulaFamily, relativeFormula, shiftFormula } from "./refs.js";
+
 export const ERRORS = ["#DIV/0!", "#N/A", "#NAME?", "#NULL!", "#NUM!", "#REF!", "#VALUE!", "Err:"];
 export const key = (sheet, ref) => `${sheet.toUpperCase()}\t${ref}`;
 export const split = (k) => { const i = k.indexOf("\t"); return [k.slice(0, i), k.slice(i + 1)]; };
@@ -105,39 +110,27 @@ export function detectLayout(values, sheetNames) {
 }
 
 // ---- references and coverage (excel_twin.coverage) ------------------------------------------------------
-// The same expression as coverage.REFERENCE in Python.
-const REFERENCE = /(?<![\p{L}\p{N}_.$'])(?:('(?:[^']|'')+'|[\p{L}_][\p{L}\p{N}_.]*)!)?(\$?[A-Z]{1,3}\$?\d+|\$?[A-Z]{1,3}(?=:)|\$?\d+(?=:\$?\d))(?::(\$?[A-Z]{1,3}\$?\d+|\$?[A-Z]{1,3}|\$?\d+))?(?![\p{L}\p{N}_(!])/gu;
-const STRING = /"(?:[^"]|"")*"/g;
-// A defined name: the same expression as coverage.NAME in Python.
-const NAME = /(?<![\p{L}\p{N}_.$'!\\])([\p{L}_][\p{L}\p{N}_]*(?:\.[\p{L}\p{N}_]+)*|\\[\p{L}\p{N}_.]*)(?![\p{L}\p{N}_.(!\[])/gu;
-export const MAX_ROW = 1048576, MAX_COL = 16384;
-
-export function columnNumber(letters) { let n = 0; for (const ch of letters) n = n * 26 + ch.charCodeAt(0) - 64; return n; }
-export function columnLetters(n) { let s = ""; while (n) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = (n - 1 - r) / 26; } return s; }
-function corner(ref, whole, wholeCol = 1) {
-  if (/^\$?\d+$/.test(ref)) return [wholeCol, Number(ref.replace("$", ""))];
-  const m = /^\$?([A-Z]{1,3})\$?(\d*)$/.exec(ref);
-  return [columnNumber(m[1]), m[2] ? Number(m[2]) : whole];
-}
-
-// names: Map "NAME" or "SHEET!NAME" (upper case) -> [area, ...], as readBook gives it; optional.
+// Every cell or range a formula names, on `sheet` unless it names another. names: Map "NAME" or "SHEET!NAME" (upper
+// case) -> [area, ...], as namesOf gives it; optional.
 export function references(formula, sheet, names = null) {
-  const text = formula.replace(STRING, '""');
   const out = [];
   if (names && names.size) {
-    for (const m of text.matchAll(NAME)) {
-      const n = m[1].toUpperCase();
+    for (const m of mask(formula).matchAll(NAME)) {
+      const n = m.groups.name.toUpperCase();
       const areas = names.get(`${sheet.toUpperCase()}!${n}`) ?? names.get(n);
       if (areas) out.push(...areas);
     }
   }
-  for (const m of text.matchAll(REFERENCE)) {
-    const [whole, name, a, b0] = m;
-    const b = b0 ?? a;
-    if (!whole.includes(":") && !/\d/.test(a)) continue;
-    const target = name == null ? sheet : name.startsWith("'") ? name.slice(1, -1).replaceAll("''", "'") : name;
-    const [c1, r1] = corner(a, 1), [c2, r2] = corner(b, MAX_ROW, MAX_COL);
-    out.push({ sheet: target.toUpperCase(), col1: Math.min(c1, c2), row1: Math.min(r1, r2), col2: Math.max(c1, c2), row2: Math.max(r1, r2) });
+  for (const m of referencesIn(formula)) { const a = area(m, sheet); if (a) out.push(a); }
+  return out;
+}
+
+// The defined names of a book from readBook that point at cells, each with everything it stands for.
+export function namesOf(book) {
+  const follower = new Follower(book), out = new Map();
+  for (const key of book.names.keys()) {
+    const i = key.lastIndexOf("!"), { areas } = follower.reads(`=${key.slice(i + 1)}`, `${key.slice(0, Math.max(i, 0))}\tA1`);
+    if (areas.length) out.set(key, areas);
   }
   return out;
 }
@@ -145,8 +138,10 @@ export function references(formula, sheet, names = null) {
 function lowerBound(a, x) { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < x) lo = m + 1; else hi = m; } return lo; }
 function upperBound(a, x) { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] <= x) lo = m + 1; else hi = m; } return lo; }
 
-// formulas: Map key -> "=..." ; returns { formulas, covered: Set of keys, bySheet: [[sheet, covered, total], ...] }
-export function coverage(formulas, layout = DEFAULT_LAYOUT, names = null) {
+// formulas: Map key -> "=..." ; returns { formulas, covered: Set of keys, bySheet: [[sheet, covered, total], ...],
+// unfollowed: keys }. With `book` (readBook) names, tables, runs of sheets, OFFSET and INDIRECT are followed too;
+// unfollowed lists the reached formulas for which the saved values were not enough.
+export function coverage(formulas, layout = DEFAULT_LAYOUT, names = null, book = null) {
   const rec = layout.sheet.toUpperCase(), col = layout.workbookCol;
   const rows = [], model = [];
   for (const k of formulas.keys()) {
@@ -160,46 +155,56 @@ export function coverage(formulas, layout = DEFAULT_LAYOUT, names = null) {
   const cols = new Map(), bySheetCols = new Map();
   for (const k of model) {
     const [sheet, ref] = split(k);
-    const [c, r] = corner(ref, 0);
+    const [c, r] = cellOf(ref);
     const ck = `${sheet}\t${c}`;
     if (!cols.has(ck)) { cols.set(ck, []); if (!bySheetCols.has(sheet)) bySheetCols.set(sheet, []); bySheetCols.get(sheet).push(c); }
     cols.get(ck).push(r);
   }
   for (const v of cols.values()) v.sort((a, b) => a - b);
-  const seen = new Set(), queue = [];
-  const visit = (formula, sheet) => {
-    for (const area of references(formula, sheet, names)) {
-      for (const c of bySheetCols.get(area.sheet) ?? []) {
-        if (c < area.col1 || c > area.col2) continue;
-        const rs = cols.get(`${area.sheet}\t${c}`), letters = columnLetters(c);
-        for (let i = lowerBound(rs, area.row1), end = upperBound(rs, area.row2); i < end; i++) {
-          const k = `${area.sheet}\t${letters}${rs[i]}`;
-          if (!seen.has(k)) { seen.add(k); queue.push(k); }
-        }
+  // an array formula sits in one cell and fills others: reading any of them reads the formula
+  const spills = new Map();
+  for (const [k, last] of book?.spills ?? []) {
+    const [sheet, ref] = split(k), [c1, r1] = cellOf(ref), [c2, r2] = cellOf(last);
+    if (sheet === rec || !formulas.has(k)) continue;
+    if (!spills.has(sheet)) spills.set(sheet, []);
+    spills.get(sheet).push([c1, r1, c2, r2, k]);
+  }
+  const follower = book ? new Follower(book) : null;
+  const seen = new Set(), queue = [], unfollowed = [];
+  const done = new Set();                        // copied formulas read the same table or column again and again
+  const reach = (k) => { if (!seen.has(k)) { seen.add(k); queue.push(k); } };
+  const visit = (k) => {
+    const formula = formulas.get(k);
+    let areas;
+    if (follower) {
+      const reads = follower.reads(formula, k);
+      areas = reads.areas;
+      if (!reads.complete) unfollowed.push(k);
+    } else areas = references(formula, split(k)[0], names);
+    for (const a of areas) {
+      const id = `${a.sheet}\t${a.col1}\t${a.row1}\t${a.col2}\t${a.row2}`;
+      if (done.has(id)) continue;
+      done.add(id);
+      for (const c of bySheetCols.get(a.sheet) ?? []) {
+        if (c < a.col1 || c > a.col2) continue;
+        const rs = cols.get(`${a.sheet}\t${c}`), letters = columnLetters(c);
+        for (let i = lowerBound(rs, a.row1), end = upperBound(rs, a.row2); i < end; i++) reach(`${a.sheet}\t${letters}${rs[i]}`);
+      }
+      for (const [c1, r1, c2, r2, first] of spills.get(a.sheet) ?? []) {
+        if (c1 <= a.col2 && a.col1 <= c2 && r1 <= a.row2 && a.row1 <= r2) reach(first);
       }
     }
   };
-  for (const row of rows) { const f = formulas.get(`${rec}\t${col}${row}`); if (f != null) visit(f, rec); }
-  for (let i = 0; i < queue.length; i++) visit(formulas.get(queue[i]), split(queue[i])[0]);
+  for (const row of rows) visit(`${rec}\t${col}${row}`);
+  for (let i = 0; i < queue.length; i++) visit(queue[i]);
   const bySheet = new Map();
   for (const k of model) {
     const sheet = split(k)[0];
     const [c, n] = bySheet.get(sheet) ?? [0, 0];
     bySheet.set(sheet, [c + (seen.has(k) ? 1 : 0), n + 1]);
   }
-  return { formulas: model.length, covered: seen, bySheet: [...bySheet].map(([s, [c, n]]) => [s, c, n]),
+  return { formulas: model.length, covered: seen, unfollowed, bySheet: [...bySheet].map(([s, [c, n]]) => [s, c, n]),
     get share() { return model.length ? seen.size / model.length : 0; } };
-}
-
-// ---- shared formulas: Excel writes a block of copied formulas once, the others point at it ---------------
-// Shift every relative reference of the master by the follower's offset, the way Excel fills a formula down.
-export function shiftFormula(formula, dRow, dCol) {
-  const parts = formula.split(/("(?:[^"]|"")*")/);
-  return parts.map((p, i) => (i % 2 ? p : p.replace(REFERENCE, (whole, name, a, b) => {
-    const move = (ref) => /^\d+$/.test(ref) ? String(Number(ref) + dRow) : ref.replace(/^(\$?)([A-Z]{1,3})(\$?)(\d*)$/, (_, dc, letters, dr, row) =>
-      dc + (dc ? letters : columnLetters(columnNumber(letters) + dCol)) + dr + (row === "" ? "" : dr ? row : String(Number(row) + dRow)));
-    return (name != null ? `${name}!` : "") + move(a) + (b != null ? `:${move(b)}` : "");
-  }))).join("");
 }
 
 // ---- two versions of a workbook (excel_twin.diff) -----------------------------------------------------------
@@ -266,39 +271,15 @@ export function diffBooks(old, now) {
 // The same rules as the Python module, checked in CI against it (tests/js_vectors.py).
 export const LINT_KINDS = ["inconsistent", "pasted", "short_total", "error", "hardcoded"];
 export const MISTAKES = ["inconsistent", "pasted", "short_total", "error"];
-const PART = /(\$?)([A-Z]{1,3})(\$?)(\d+)|(\$?)([A-Z]{1,3})|(\$?)(\d+)/g;
-const SHEET_QUOTED = /'(?:[^']|'')+'!/g;
 const CALENDAR = /\b(?:DATE|TIME)\s*\([^()]*\)/gi;
 const NUMBER = /(?<![\p{L}\p{N}_.$:!\]])(\d+\.?\d*(?:E[+-]?\d+)?|\.\d+(?:E[+-]?\d+)?)(%?)(?![\p{L}\p{N}_.(:!\[])/giu;
 const PLAIN = new Set([100, 1000, 7, 24, 52, 60, 360, 365, 3600]);
 const SUMS = /^=\s*(?:SUM|SUBTOTAL\(\s*(?:9|109)\s*,)\s*\(?\s*(\$?[A-Z]{1,3}\$?\d+):(\$?[A-Z]{1,3}\$?\d+)\s*\)\s*$/i;
 const SUBTOTAL = /^=\s*(?:SUM|SUBTOTAL|AVERAGE|MIN|MAX|COUNT|COUNTA)\s*\(/i;
 const NEXT = ["above", "to the left"];
-const cellOf = (ref) => { const m = /^([A-Z]{1,3})(\d+)$/.exec(ref); return [columnNumber(m[1]), Number(m[2])]; };
-
-// lint.relative: the formula in R1C1 notation, so two cells hold the same copied formula when the text is equal.
-export function relativeFormula(formula, col, row) {
-  const strings = [];
-  const text = formula.replace(STRING, (s) => { strings.push(s); return `"${strings.length - 1}"`; });
-  const part = (_, d1, c, d2, r, d3, c2, d4, r2) => {
-    if (c) return `R${d2 ? r : `[${Number(r) - row}]`}C${d1 ? columnNumber(c) : `[${columnNumber(c) - col}]`}`;
-    if (c2) return `C${d3 ? columnNumber(c2) : `[${columnNumber(c2) - col}]`}`;
-    return `R${d4 ? r2 : `[${Number(r2) - row}]`}`;
-  };
-  const out = text.replace(REFERENCE, (whole, name, a) => {
-    if (!whole.includes(":") && !/\d/.test(a)) return whole;
-    const head = name == null ? "" : `${name}!`;
-    return head.toUpperCase() + whole.slice(head.length).replace(PART, part);
-  });
-  return out.replace(/"(\d+)"/g, (_, i) => strings[Number(i)]);
-}
-
-export function formulaFamily(formula) {
-  return formula.replace(STRING, '""').replace(REFERENCE, (whole) => whole.replace(/\d+/g, "#"));
-}
 
 export function typedNumbers(formula) {
-  const text = formula.replace(STRING, '""').replace(SHEET_QUOTED, "S!").replace(CALENDAR, "D()");
+  const text = mask(formula).replace(CALENDAR, "D()");
   const out = [];
   for (const m of text.matchAll(NUMBER)) {
     const v = Number(m[1]) / (m[2] ? 100 : 1);
@@ -315,7 +296,7 @@ const ARITHMETIC = /^=[\d\s.,+\-*/%()^]*$/;
 const isError = (v) => typeof v === "string" && ERRORS.some((e) => v.startsWith(e));
 
 // lint._errors: the formulas in error, one list per copied formula and value, and how many only pass an error on
-function formulaErrors(formulas, values, rel) {
+function formulaErrors(formulas, values, rel, book) {
   const bad = [...formulas.keys()].filter((k) => isError(values.get(k))), rows = new Map();
   for (const [k, v] of values) {
     if (!isError(v)) continue;
@@ -325,9 +306,10 @@ function formulaErrors(formulas, values, rel) {
     rows.get(sheet).get(c).push(r);
   }
   for (const cols of rows.values()) for (const r of cols.values()) r.sort((a, b) => a - b);
-  const readsError = (k) => {
+  const follower = book && bad.length ? new Follower(book) : null;
+  const inError = (k, areas) => {
     const [sheet, ref] = split(k), [c0, r0] = cellOf(ref);
-    for (const a of references(formulas.get(k), sheet)) {
+    for (const a of areas) {
       for (const [c, r] of rows.get(a.sheet) ?? []) {
         if (c < a.col1 || c > a.col2) continue;
         let lo = 0, hi = r.length;
@@ -337,6 +319,8 @@ function formulaErrors(formulas, values, rel) {
     }
     return false;
   };
+  const readsError = (k) => inError(k, references(formulas.get(k), split(k)[0]))
+    || (follower !== null && inError(k, follower.reads(formulas.get(k), k).areas));
   let roots = bad.filter((k) => !readsError(k));
   if (!roots.length) roots = bad;
   const at = new Map(roots.map((k) => { const [s, ref] = split(k), [c, r] = cellOf(ref); return [k, [s, r, c]]; }));
@@ -350,10 +334,16 @@ function formulaErrors(formulas, values, rel) {
 }
 
 // formulas, values: Maps key -> "=..." / value, as readBook gives them. Returns { findings: [{ sheet, cell, kind,
-// detail, fix }], formulas, mistakes, notes, counts, ok }, in sheet, kind, row, column order.
-export function lint(formulas, values) {
+// detail, fix }], formulas, mistakes, notes, counts, ok }, in sheet, kind, row, column order. With the book they come
+// from (readBook), an error is also traced through names, tables, OFFSET and INDIRECT.
+export function lint(formulas, values, book = null) {
   const rel = new Map();
-  for (const [k, f] of formulas) { const [c, r] = cellOf(split(k)[1]); rel.set(k, relativeFormula(f, c, r)); }
+  for (const [k, f] of formulas) {
+    const first = f === "=#REF!" ? undefined : rel.get(book?.shared.get(k));
+    if (first !== undefined) { rel.set(k, first); continue; }
+    const [c, r] = cellOf(split(k)[1]);
+    rel.set(k, relativeFormula(f, c, r));
+  }
   const found = new Map();
   // each finding also carries its parts, for a page that words it in another language: formula, other (the
   // neighbour's formula), axis (0 above, 1 to the left), value, left (cells a total leaves out), typed (numbers)
@@ -373,7 +363,7 @@ export function lint(formulas, values) {
   const copyOf = (other, k) => {
     const [c0, r0] = cellOf(split(other)[1]), [c1, r1] = cellOf(split(k)[1]);
     const f = shiftFormula(formulas.get(other), r1 - r0, c1 - c0);
-    return /[A-Z]0(?!\d)|[A-Z]{4}\d/.test(f.replace(STRING, '""')) || relativeFormula(f, c1, r1) !== rel.get(other) ? "" : f;
+    return f !== null && relativeFormula(f, c1, r1) === rel.get(other) ? f : "";
   };
   const copiedAcross = (k, axis) => {
     const [sheet, ref] = split(k), [c, r] = cellOf(ref);
@@ -432,13 +422,15 @@ export function lint(formulas, values) {
       add(k, "short_total", `${f} leaves out ${left}`, { left, fix: f.slice(0, at) + dc + columnLetters(lc) + dr + lr + f.slice(at + m[2].length) });
     }
   }
-  const [errors, inherited] = formulaErrors(formulas, values, rel);
+  const [errors, inherited] = formulaErrors(formulas, values, rel, book);
   for (const [first, ...rest] of errors) {
     const v = values.get(first), more = rest.length ? ` (and ${rest.length} ${rest.length === 1 ? "copy" : "copies"})` : "";
     add(first, "error", `${formulas.get(first)} gives ${v}${more}`, { value: v, copies: rest.map((k) => split(k)[1]) });
   }
+  const typedIn = new Map();                     // copies of one formula hold the same numbers
   for (const [k, f] of formulas) {
-    const typed = typedNumbers(f);
+    let typed = typedIn.get(rel.get(k));
+    if (!typed) typedIn.set(rel.get(k), typed = typedNumbers(f));
     if (typed.length) add(k, "hardcoded", `${typed.join(", ")} in ${f}`, { typed });
   }
   const order = Object.fromEntries(LINT_KINDS.map((k, i) => [k, i]));
@@ -454,7 +446,7 @@ export function lint(formulas, values) {
 }
 
 // ---- the report to send (excel_twin.report) ----------------------------------------------------------------
-export const VERSION = "0.7.0";
+export const VERSION = "0.8.0";
 const CELL_KINDS = ["mistake", "note", "formula", "number", "text"];
 const shownValue = (v) => String(v);
 

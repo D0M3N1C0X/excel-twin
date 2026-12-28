@@ -17,8 +17,9 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .lint import MISTAKES, Finding, Lint, Values, _is_number, _shown, read, split
-from .lint import lint as run_lint
+from .lint import MISTAKES, Finding, Lint, Values, _is_number, _shown, lint_book
+from .refs import split
+from .workbook import read
 
 #: Map colours, in this order: index 0 is drawn last and never thinner than four pixels.
 CELL_KINDS = ("mistake", "note", "formula", "number", "text")
@@ -94,6 +95,6 @@ def html(content: dict[str, Any]) -> str:
 
 def build(path: Path, lang: str = "en") -> tuple[Lint, str]:
     """Lint a workbook and write its report: (the lint, the page)."""
-    formulas, values, names = read(path)
-    found = run_lint(formulas, values, names)
-    return found, html(data(found, formulas, values, path.name, lang))
+    book = read(path)
+    found = lint_book(book)
+    return found, html(data(found, book.formulas, book.values, path.name, lang))

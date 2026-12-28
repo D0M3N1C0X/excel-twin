@@ -157,15 +157,15 @@ footer p{margin:0 0 6px}
       <div><h3>In the browser</h3><p>For anyone with an .xlsx. Nothing to install, nothing uploaded.</p>
         <pre><a href="tool/">d0m3n1c0x.github.io/excel-twin/tool/</a></pre></div>
       <div><h3>From the command line</h3><p>Lint any workbook and write a report you can email.</p>
-        <pre>pip install "excel-twin @ git+https://github.com/D0M3N1C0X/excel-twin@v0.7.0"
+        <pre>pip install "excel-twin @ git+https://github.com/D0M3N1C0X/excel-twin@v0.8.0"
 excel-twin lint plan.xlsx --html report.html</pre></div>
       <div><h3>Before every commit</h3><p>A pre-commit hook that refuses a workbook showing a likely mistake.</p>
         <pre>- repo: https://github.com/D0M3N1C0X/excel-twin
-  rev: v0.7.0
+  rev: v0.8.0
   hooks:
     - id: excel-twin-lint</pre></div>
       <div><h3>On every push</h3><p>A GitHub Action that marks the likely mistakes in every workbook of the repository.</p>
-        <pre>- uses: D0M3N1C0X/excel-twin@v0.7.0
+        <pre>- uses: D0M3N1C0X/excel-twin@v0.8.0
   with:
     workbooks: "**/*.xlsx"
     mode: lint</pre></div>

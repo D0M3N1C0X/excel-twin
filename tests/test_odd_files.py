@@ -28,9 +28,11 @@ def test_fixtures_match_their_generator() -> None:
             assert {n: z.read(n).decode() for n in z.namelist()} == {n: make.HEAD + t for n, t in parts.items()}, name
 
 
-def test_text_that_starts_with_equals_is_not_a_formula() -> None:
-    # and a sheet that declares the whole grid as its dimension is read in a moment, not row by empty row
-    path = ODD / "text_equals.xlsx"
+@pytest.mark.parametrize("name", ["text_equals.xlsx", "strict.xlsx", "backslash.xlsx", "zip64.xlsx"])
+def test_text_that_starts_with_equals_is_not_a_formula(name: str) -> None:
+    # and a sheet that declares the whole grid as its dimension is read in a moment, not row by empty row; the same
+    # sheet in Strict Open XML, with backslashes in the part names, or in a ZIP64 archive reads the same
+    path = ODD / name
     assert formulas_from_file(path) == {("MODEL", "B1"): "=1+1", ("MODEL", "B2"): "=B1*3"}
     assert values_from_saved(path) == {("MODEL", "A1"): "=", ("MODEL", "B1"): 2, ("MODEL", "A2"): "=SUM(1)",
                                        ("MODEL", "B2"): 6}
@@ -44,12 +46,8 @@ def test_prefixed_package_reads_like_a_plain_one() -> None:
                                        ("MODEL", "A2"): datetime.date(2026, 12, 23), ("MODEL", "B2"): "Tokyo"}
 
 
-@pytest.mark.parametrize(("name", "reason"), [
-    ("encrypted.xlsx", "password-protected or in the old .xls format"),
-    ("strict.xlsx", "Strict Open XML"),
-    ("backslash.xlsx", "somewhere other than xl/workbook.xml"),
-])
-def test_unreadable_files_say_why(name: str, reason: str, capsys: pytest.CaptureFixture[str]) -> None:
+def test_unreadable_files_say_why(capsys: pytest.CaptureFixture[str]) -> None:
+    name, reason = "encrypted.xlsx", "password-protected or in the old .xls format"
     with pytest.raises(UnreadableWorkbook, match=reason):
         formulas_from_file(ODD / name)
     assert main(["coverage", str(ODD / name)]) == 2

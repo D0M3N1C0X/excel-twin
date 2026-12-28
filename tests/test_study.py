@@ -1,11 +1,17 @@
 """The study's report, the demo's data and the README say what study/results/ says (offline)."""
+import io
 import json
 import sys
+import urllib.error
+from email.message import Message
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "study"))
 import report  # noqa: E402
+import run  # noqa: E402
 
 D = report.load()
 N = report.numbers(D)
@@ -48,3 +54,20 @@ def test_readme_numbers_come_from_the_results():
     for fragment in (f"**all {x['pasted']} pasted values**", f"none of the {x['rest']} edited formulas",
                      f"including the {x['missed_by_check_located']} errors"):
         assert fragment in readme, fragment
+
+
+def test_download_asks_again_when_the_server_is_busy(monkeypatch: pytest.MonkeyPatch) -> None:
+    answers: list[object] = [urllib.error.HTTPError("u", 503, "busy", Message(), None), io.BytesIO(b"book")]
+
+    def urlopen(url: str, timeout: int) -> io.BytesIO:
+        a = answers.pop(0)
+        if isinstance(a, Exception):
+            raise a
+        assert isinstance(a, io.BytesIO)
+        return a
+    monkeypatch.setattr(run.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(run.time, "sleep", lambda s: None)
+    assert run.download("https://example.org/b.xlsx") == b"book"
+    answers[:] = [urllib.error.HTTPError("u", 404, "gone", Message(), None)]
+    with pytest.raises(urllib.error.HTTPError):
+        run.download("https://example.org/b.xlsx")

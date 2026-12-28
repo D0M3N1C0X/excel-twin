@@ -1,8 +1,8 @@
 import { createI18n } from "./design/i18n.js";
 import { writeXlsx } from "./design/xlsx.js";
 import { download } from "./design/table.js";
-import { readBook } from "./book.js";
-import { check, columnLetters, columnNumber, coverage, detectLayout, DEFAULT_LAYOUT, diffBooks, excelRound, lint, LOST, MISTAKES, naiveRound, reportData, reportHtml, split } from "./engine.js";
+import { background } from "./background.js";
+import { columnLetters, columnNumber, detectLayout, DEFAULT_LAYOUT, diffBooks, excelRound, LOST, MISTAKES, naiveRound, reportData, reportHtml, split } from "./engine.js";
 
 const dict = {
   en: {
@@ -75,6 +75,8 @@ const dict = {
     kChecks: "Checks", kBad: "Do not match", kErr: "Formula errors", kReach: "Formulas reached",
     covTitle: "Which formulas the checks reach",
     covSub: "{c} of {n} formulas outside the Reconciliation sheet feed at least one checked figure.",
+    covOpen: "{n} of them use OFFSET or INDIRECT in a way only a calculation can resolve, so what they read may be missing here.",
+    covOpen1: "One of them uses OFFSET or INDIRECT in a way only a calculation can resolve, so what it reads may be missing here.",
     covNote: "A formula is reached when at least one checked figure depends on it, directly or through other formulas. A range counts every formula inside it, so the share is an upper bound. Named ranges are followed; INDIRECT and OFFSET are not.",
     sheetOf: "{c} of {n}", sheetNone: "none of {n}",
     rowsTitle: "The reconciliation, row by row", fBad: "Not matching", fAll: "All rows", more: "Show more",
@@ -182,6 +184,8 @@ const dict = {
     kChecks: "Controlli", kBad: "Non tornano", kErr: "Errori di formula", kReach: "Formule raggiunte",
     covTitle: "Quali formule raggiungono i controlli",
     covSub: "{c} formule su {n} fuori dal foglio di riconciliazione alimentano almeno una cifra controllata.",
+    covOpen: "{n} di queste usano SCARTO o INDIRETTO in un modo che solo un calcolo può risolvere: ciò che leggono può mancare qui.",
+    covOpen1: "Una di queste usa SCARTO o INDIRETTO in un modo che solo un calcolo può risolvere: ciò che legge può mancare qui.",
     covNote: "Una formula è raggiunta quando almeno una cifra controllata dipende da lei, direttamente o attraverso altre formule. Un intervallo conta tutte le formule che contiene, quindi la quota è un limite superiore. I nomi definiti vengono seguiti; INDIRETTO e SCARTO no.",
     sheetOf: "{c} su {n}", sheetNone: "nessuna su {n}",
     rowsTitle: "La riconciliazione, riga per riga", fBad: "Che non tornano", fAll: "Tutte le righe", more: "Mostra altre",
@@ -278,26 +282,29 @@ function layoutFor(b) {
   return layout;
 }
 
-function run() {
+let turn = 0;                                    // a newer file or layout makes an answer still on its way useless
+async function run() {
   if (!book) return;
+  const mine = ++turn;
   const layout = layoutFor(book.data);
   const calculated = [...book.data.formulas.keys()].some((k) => book.data.values.has(k));
   if (book.data.formulas.size && !calculated) { $("risultati").style.display = "none"; message(t("noValues"), "error"); return; }
   if (!layout || !book.data.sheetNames.some((n) => n.toUpperCase() === layout.sheet.toUpperCase())) {
     if ($("o-sheet").value.trim()) { $("risultati").style.display = "none"; message(t("noSheet"), "error"); return; }
     // any workbook: no figures to compare, but every cell can still be scanned for formula errors
-    const r = check(book.data.values, { ...DEFAULT_LAYOUT, sheet: "\u0000" });
-    result = { scan: true, r, lint: lint(book.data.formulas, book.data.values) };
+    const { r } = await background("check", { layout: { ...DEFAULT_LAYOUT, sheet: "\u0000" }, reach: false });
+    if (mine !== turn) return;
+    result = { scan: true, r, lint: book.lint };
     showLint = PAGE; mapSheet = null;
     message(t("loaded", { name: book.name, sheets: tn("nSheets", book.data.sheetNames.length), formulas: tn("nFormulas", book.data.formulas.size) }));
     render();
     return;
   }
   const rec = layout.sheet.toUpperCase();
-  const r = check(book.data.values, layout);
-  const c = coverage(book.data.formulas, layout, book.data.names);
+  const { r, c } = await background("check", { layout, reach: true });
+  if (mine !== turn) return;
   const uncovered = [...book.data.formulas.keys()].filter((k) => !k.startsWith(`${rec}\t`) && !c.covered.has(k));
-  result = { layout, r, c, uncovered, lint: lint(book.data.formulas, book.data.values) };
+  result = { layout, r, c, uncovered, lint: book.lint };
   showRows = PAGE; showUn = PAGE; showLint = PAGE; mapSheet = null;
   rowFilter = r.mismatches.length ? "bad" : "all";
   message(t("loaded", { name: book.name, sheets: tn("nSheets", book.data.sheetNames.length), formulas: tn("nFormulas", book.data.formulas.size) }));
@@ -337,7 +344,8 @@ function render() {
   $("kpis").innerHTML = kpi("kChecks", i18n.number(r.checks)) + kpi("kBad", i18n.number(bad), bad ? "is-bad" : "is-good")
     + kpi("kErr", i18n.number(errs), errs ? "is-bad" : "is-good") + kpi("kReach", c.formulas ? i18n.percent(c.share, 1) : "–");
 
-  $("cov-sub").textContent = t("covSub", { c: i18n.number(c.covered.size), n: i18n.number(c.formulas) });
+  $("cov-sub").textContent = t("covSub", { c: i18n.number(c.covered.size), n: i18n.number(c.formulas) })
+    + (c.unfollowed.length ? ` ${tn("covOpen", c.unfollowed.length)}` : "");
   $("bars").innerHTML = c.bySheet.map(([s, cv, n]) => {
     const share = n ? cv / n : 0;
     const label = cv ? t("sheetOf", { c: i18n.number(cv), n: i18n.number(n) }) : t("sheetNone", { n: i18n.number(n) });
@@ -589,10 +597,14 @@ $("dl-un").addEventListener("click", () => {
 async function open(name, buffer) {
   message(t("reading", { name }));
   $("risultati").style.display = "none";
-  await new Promise((r) => setTimeout(r, 30));          // let the message paint before a long parse
-  try { book = { name, data: await readBook(buffer) }; }
-  catch (err) { book = null; message(t("notXlsx", { err: readError(err) }), "error"); return; }
-  run();
+  const mine = ++turn;
+  book = null; result = null;
+  try {
+    const opened = await background("open", { buffer });
+    if (mine !== turn) return;
+    book = { name, ...opened };
+  } catch (err) { if (mine === turn) message(t("notXlsx", { err: readError(err) }), "error"); return; }
+  await run();
 }
 
 const drop = $("drop");
@@ -637,7 +649,7 @@ const versions = { old: null, new: null };
 let showOther = 25;
 function cmpMessage(text, kind = "info") { const m = $("cmp-msg"); m.textContent = text; m.className = `s-msg is-shown is-${kind}`; }
 async function openVersion(which, name, buffer) {
-  try { versions[which] = { name, data: await readBook(buffer) }; }
+  try { versions[which] = { name, data: await background("read", { buffer }) }; }
   catch (err) { versions[which] = null; cmpMessage(t("notXlsx", { err: readError(err) }), "error"); return; }
   const drop = $(`drop-${which}`);
   drop.classList.add("is-done");

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).parent
 MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -75,12 +76,15 @@ WRITERS = {
     "backslash.xlsx": standard(BOOK, SHEET, root="book/", sep="\\"),
     # Strict Open XML: other namespaces, which openpyxl reads as an empty workbook
     "strict.xlsx": standard(BOOK, SHEET, ns=STRICT, rel="http://purl.oclc.org/ooxml/officeDocument/relationships"),
+    # a ZIP64 archive, as streaming writers make it: the sizes and offsets are in the extra fields
+    "zip64.xlsx": standard(BOOK, SHEET),
 }
 
 
 def main() -> None:
     for name, parts in WRITERS.items():
-        package(HERE / name, parts)
+        with patch.object(zipfile, "ZIP64_LIMIT", 0 if name == "zip64.xlsx" else zipfile.ZIP64_LIMIT):
+            package(HERE / name, parts)
     # what Excel saves when a workbook has a password: an OLE compound file, not a zip
     (HERE / "encrypted.xlsx").write_bytes(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + bytes(504))
 
