@@ -8,7 +8,8 @@ correction: Excel's ROUND.
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
-from ._cells import cells, check_readable, load
+from ._cells import not_a_workbook
+from .workbook import read
 
 
 def excel_round(x: float, d: int) -> float:
@@ -22,18 +23,8 @@ def excel_round(x: float, d: int) -> float:
 
 
 
-
 def values_from_saved(path: Path) -> dict[tuple[str, str], object]:
-    wb = load(path, data_only=True, read_only=True)
-    out: dict[tuple[str, str], object] = {}
-    try:
-        for ws in wb.worksheets:
-            for cell in cells(ws):
-                if cell.value is not None:
-                    out[(ws.title.upper(), cell.coordinate)] = cell.value
-    finally:
-        wb.close()
-    return out
+    return read(path).values
 
 
 def values_from_formulas(path: Path) -> dict[tuple[str, str], object]:
@@ -44,7 +35,7 @@ def values_from_formulas(path: Path) -> dict[tuple[str, str], object]:
         from formulas.functions import FUNCTIONS, wrap_ufunc
     except ImportError as e:  # pragma: no cover
         raise RuntimeError("install the optional dependency: pip install 'excel-twin[formulas]'") from e
-    check_readable(path)
+    not_a_workbook(Path(path))
     FUNCTIONS["ROUND"] = wrap_ufunc(excel_round)
     solution = formulas.ExcelModel().loads(str(path)).finish().calculate()
     out = {}

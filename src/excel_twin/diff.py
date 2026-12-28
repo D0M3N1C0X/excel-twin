@@ -25,7 +25,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ._cells import cells, formula, load
+from . import workbook
+from .refs import split
 
 KINDS = ("pasted", "overwritten", "cleared", "changed", "added", "inputs")
 #: The kinds that fail ``excel-twin diff``: a formula lost.
@@ -123,25 +124,17 @@ def _md(s: str) -> str:
 
 def read(path: Path) -> Book:
     """Every non-empty cell of a workbook as written, with the saved result of each formula when there is one."""
+    book = workbook.read(path)
+    formulas, values, titles = book.formulas, book.values, book.titles
+    place = {s: i for i, s in enumerate(titles)}
+    keys = [(place[sheet], *split(ref)[::-1], (sheet, ref)) for sheet, ref in {**formulas, **values}]
     out: Book = {}
-    wb = load(path, read_only=True)
-    shown = load(path, read_only=True, data_only=True)
-    try:
-        for ws in wb.worksheets:
-            saved = {c.coordinate: c.value for c in cells(shown[ws.title]) if c.value is not None}
-            for c in cells(ws):
-                if c.value is None:
-                    continue
-                f = formula(c)
-                if f is not None:
-                    out[(ws.title, c.coordinate)] = Cell(formula=f, shown=saved.get(c.coordinate))
-                elif c.data_type == "f" or hasattr(c.value, "text"):
-                    continue                               # an empty formula, as some writers leave: nothing
-                else:
-                    out[(ws.title, c.coordinate)] = Cell(value=c.value)
-    finally:
-        wb.close()
-        shown.close()
+    for *_, key in sorted(keys):
+        name = (titles[key[0]], key[1])
+        if key in formulas:
+            out[name] = Cell(formula=formulas[key], shown=values.get(key))
+        else:
+            out[name] = Cell(value=values[key])
     return out
 
 
@@ -204,10 +197,8 @@ def _kind(a: Cell | None, b: Cell | None) -> str | None:
 
 
 def _order(key: tuple[str, str]) -> tuple[str, int, int]:
-    from .coverage import column_number
-    sheet, ref = key
-    letters = ref.rstrip("0123456789")
-    return sheet, int(ref[len(letters):]), column_number(letters)
+    col, row = split(key[1])
+    return key[0], row, col
 
 
 def diff(old: Path, new: Path) -> Diff:

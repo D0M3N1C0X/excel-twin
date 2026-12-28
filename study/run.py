@@ -24,6 +24,8 @@ import random
 import shutil
 import subprocess
 import sys
+import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -64,6 +66,19 @@ def books() -> list[Book]:
     return [Book(**b) for b in data["workbooks"]]
 
 
+def download(url: str, tries: int = 4) -> bytes:
+    """The bytes at ``url``, asked again after a pause when the server is busy (a 5xx) or the connection drops."""
+    for wait in range(tries):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as r:  # noqa: S310 - a fixed https host
+                return bytes(r.read())
+        except OSError as e:                     # HTTPError and URLError are both one
+            if wait == tries - 1 or (isinstance(e, urllib.error.HTTPError) and e.code < 500):
+                raise
+            time.sleep(5 * 2**wait)
+    raise AssertionError("not reached")
+
+
 def fetch(book: Book, cache: Path, clones: Path | None) -> Path:
     target = cache / "source" / book.file
     if not target.exists():
@@ -72,8 +87,7 @@ def fetch(book: Book, cache: Path, clones: Path | None) -> Path:
             data = subprocess.check_output(["git", "-C", str(clones / book.repo), "show", f"{book.commit}:{book.path}"])
         else:
             url = f"https://raw.githubusercontent.com/D0M3N1C0X/{book.repo}/{book.commit}/{book.path}"
-            with urllib.request.urlopen(url, timeout=120) as r:  # noqa: S310 - a fixed https host
-                data = r.read()
+            data = download(url)
         target.write_bytes(data)
     if hashlib.sha256(target.read_bytes()).hexdigest() != book.sha256:
         raise SystemExit(f"{book.repo}: {book.file} does not match its sha256 in workbooks.json")

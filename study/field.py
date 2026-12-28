@@ -31,7 +31,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "src"))
 
-from excel_twin import lint  # noqa: E402
+from excel_twin import lint, workbook  # noqa: E402
 
 HUB = "https://huggingface.co"
 FINCH = ("FinWorkBench/Finch", "530700c28f7eb68a66c7753d7857c5be80ca274d")
@@ -71,8 +71,8 @@ def download(root: Path) -> None:
 
 def look(path: Path) -> dict:
     warnings.filterwarnings("ignore")
-    formulas, values, names = lint.read(path)
-    found = lint.lint(formulas, values, names)
+    book = workbook.read(path)
+    formulas, names, found = book.formulas, book.titles, lint.lint_book(book)
     rows = [{"sheet": names.get(f.sheet, f.sheet), "cell": f.cell, "kind": f.kind,
              "plug": f.kind == "inconsistent" and PLUG.sub("", formulas[f.sheet, f.cell]) == f.fix}
             for f in found.mistakes if f.kind != "error"]

@@ -52,7 +52,9 @@ anywhere holds a formula error (`#REF!`, `#DIV/0!`, …).
 | `evaluate` | Reads values a spreadsheet saved, or calculates every formula in pure Python with [`formulas`](https://pypi.org/project/formulas/), with Excel's `ROUND` |
 | `recalc` | Recalculates a copy with LibreOffice through a one-line Basic macro in a throwaway profile, for CI |
 | `determinism` | Byte-stable `.xlsx`: fixed zip timestamps and document dates, and a content comparison that ignores compression |
-| `coverage` | Which formulas the Reconciliation sheet reaches, following references and defined names back from every checked cell, and which it never compares |
+| `workbook` | Reads a workbook in one streaming pass: formulas, saved values, names, tables and spilled arrays |
+| `follow` | What a formula reads when its text alone does not say: names, table columns, runs of sheets, `OFFSET` and `INDIRECT` |
+| `coverage` | Which formulas the Reconciliation sheet reaches, following everything a formula reads back from every checked cell, and which it never compares |
 | `write` | `Reconciliation`: builds the sheet from (cell, Python value) pairs, with formulas, match column and summary |
 | `example` | The payroll behind `excel-twin example`, built right or with one formula typed wrong, and the sales plan behind `--plan` |
 | `lint` | Mistakes any workbook shows by itself: a formula that breaks its block, a number among copied formulas, a short total, formula errors, each with the formula the cell should probably hold; numbers typed inside formulas as notes |
@@ -109,7 +111,7 @@ with its charts and its limits.
 ### Any workbook, no setup
 
 ```bash
-pip install "excel-twin[formulas] @ git+https://github.com/D0M3N1C0X/excel-twin@v0.7.0"
+pip install "excel-twin[formulas] @ git+https://github.com/D0M3N1C0X/excel-twin@v0.8.0"
 excel-twin lint model.xlsx              # likely mistakes, cell by cell; exit code 1 when there are any
 excel-twin lint model.xlsx --notes      # also the numbers typed inside formulas (=B3*1.22), grouped by block
 excel-twin lint model.xlsx --html report.html   # the same as one page to send, with a map of each sheet
@@ -211,7 +213,7 @@ excel-twin diff deliverables/*.xlsx --git                # the same, against the
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/D0M3N1C0X/excel-twin
-  rev: v0.7.0
+  rev: v0.8.0
   hooks:
     - id: excel-twin-diff      # refuses a commit in which a workbook lost a formula
     - id: excel-twin-lint      # refuses a commit in which a workbook shows a likely mistake
@@ -222,7 +224,7 @@ excel-twin diff deliverables/*.xlsx --git                # the same, against the
 For any workbook in the repository, with nothing to prepare:
 
 ```yaml
-- uses: D0M3N1C0X/excel-twin@v0.7.0
+- uses: D0M3N1C0X/excel-twin@v0.8.0
   with:
     workbooks: "**/*.xlsx"
     mode: lint
@@ -234,7 +236,7 @@ Each likely mistake becomes an annotation on the run, with the formula the cell 
 For workbooks with a Reconciliation sheet:
 
 ```yaml
-- uses: D0M3N1C0X/excel-twin@v0.7.0
+- uses: D0M3N1C0X/excel-twin@v0.8.0
   with:
     workbooks: deliverables/*.xlsx
     min-coverage: "0.9"          # optional
@@ -269,13 +271,16 @@ mypy               # strict types; the package ships a py.typed marker
 node tests/js/check_engine.mjs   # the browser demo's engine against the Python package
 ```
 
-The demo in `web/` runs the same check and coverage in the page (`web/engine.js`, `web/book.js`, no library, nothing
-uploaded); CI replays vectors written by `tests/js_vectors.py` so the two cannot drift. `study/` holds the
+The demo in `web/` runs the same check and coverage in the page (`web/engine.js`, `web/book.js`, `web/follow.js`, no
+library, nothing uploaded), in a worker so the page stays responsive. CI replays vectors written by
+`tests/js_vectors.py` and the cases in `tests/fixtures/follow/`, so the two cannot drift. `study/` holds the
 planted-error study: `python study/run.py` (LibreOffice, about an hour) and `python study/report.py`.
 
-Both readers were run on 1,244 .xlsx and .xlsm files from the test suites of six open-source spreadsheet libraries
-(XlsxWriter, calamine, excelize, formulas, pycel, xlcalculator). Where openpyxl can read a file, Python and the page
-find the same formulas and the same values in every one; the shapes that once broke a reader are rebuilt in
+Both engines were run on 6,959 .xlsx and .xlsm files: the test suites of open-source spreadsheet libraries (XlsxWriter,
+calamine, excelize, formulas, pycel, xlcalculator) and three public collections of workbooks (Finch, GDPval,
+SpreadsheetBench). Python reads 6,953 of them and says why it refuses the other six; in every file both can read, Python
+and the page find the same formulas, the same cells read by them and the same mistakes. A generated sheet of a million
+rows and two million formulas opens too, in a little over a minute. The shapes that once broke a reader are rebuilt in
 `tests/fixtures/odd/` (by `make.py`, no third-party file copied) and tested in both languages.
 
 ## Limits
@@ -286,9 +291,10 @@ find the same formulas and the same values in every one; the shapes that once br
   agree and the check passes.
 - A suggested fix assumes the block is right and the cell is wrong. When the cell is the one that is right (a
   deliberate exception), the fix is wrong: read it as a question, never apply it blindly.
-- Files openpyxl cannot read are refused with the reason and what to do, never read as empty: password-protected
-  workbooks, the old .xls format, Strict Open XML and packages that keep the workbook outside `xl/`. The browser
-  demo reads the last two as they are.
+- Password-protected workbooks, the old .xls format and damaged files are refused with the reason and what to do, never
+  read as empty.
+- `OFFSET` and `INDIRECT` are followed from the values last saved, through simple arithmetic, `MATCH`, `COUNTA` and the
+  like. When that is not enough, `coverage` names the formulas it could not follow to the end.
 
 <!-- portfolio-map:start · generated from d0m3n1c0x.github.io/map/portfolio.json by tools/map.py; edit there, not here -->
 ## Part of one system

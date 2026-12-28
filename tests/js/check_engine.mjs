@@ -4,7 +4,8 @@
 // cannot drift apart.
 import { readFileSync } from "node:fs";
 import { readBook, parseSheet } from "../../web/book.js";
-import { check, coverage, diffBooks, excelRound, formulaFamily, lint, references, relativeFormula, reportData, reportHtml, shiftFormula, typedNumbers } from "../../web/engine.js";
+import { Follower } from "../../web/follow.js";
+import { check, columnLetters, coverage, diffBooks, excelRound, formulaFamily, lint, namesOf, references, relativeFormula, reportData, reportHtml, shiftFormula, typedNumbers } from "../../web/engine.js";
 
 const v = JSON.parse(readFileSync(new URL("../fixtures/js_vectors.json", import.meta.url), "utf-8"));
 let checked = 0;
@@ -33,9 +34,10 @@ same(c.bySheet, e.by_sheet, "by sheet");
 
 // defined names, in the workbook tests/test_coverage_mutate.py builds (tests/fixtures/named.xlsx)
 const named = await readBook(readFileSync(new URL("../fixtures/named.xlsx", import.meta.url)));
-same([...named.names.keys()].sort(), ["BASE", "MODEL!LOCAL"], "defined names");
+const names = namesOf(named);
+same([...names.keys()].sort(), ["BASE", "MODEL!LOCAL"], "defined names");
 same(coverage(named.formulas).covered.size, 1, "without names");
-same(coverage(named.formulas, undefined, named.names).share, 1, "with names");
+same(coverage(named.formulas, undefined, names).share, 1, "with names");
 same(references('=RATE(1,2,3)+Rate!A1+"Rate"', "S", new Map([["RATE", [{ sheet: "S", col1: 2, row1: 1, col2: 2, row2: 1 }]]])).length, 1,
   "a name is not a function, a sheet or a string");
 
@@ -58,13 +60,11 @@ same([moved.ok, moved.changes.length, moved.sheetsAdded], [true, 0, ["COSTS 2027
 same(shiftFormula("=B2*$C$1+Data!D2:D4&\"A1\"", 3, 1), "=C5*$C$1+Data!E5:E7&\"A1\"", "shared formula");
 same(shiftFormula("=SUM(3:$5)+Qualità!B2", 1, 1), "=SUM(4:$5)+Qualità!C3", "whole rows and an accented sheet");
 same(shiftFormula("=SUM($A2:A$9)+INDEX($L:$L,2)", 2, 2), "=SUM($A4:C$9)+INDEX($L:$L,2)", "mixed references");
-const values = new Map(), formulas = new Map();
-parseSheet('<sheetData><row r="2"><c r="B2"><f t="shared" ref="B2:B4" si="0">A2*2</f><v>2</v></c><c r="C2" t="s"><v>0</v></c></row>'
+const cells = parseSheet('<sheetData><row r="2"><c r="B2"><f t="shared" ref="B2:B4" si="0">A2*2</f><v>2</v></c><c r="C2" t="s"><v>0</v></c></row>'
   + '<row r="3"><c r="B3"><f t="shared" si="0"/><v>4</v></c><c r="C3" t="e"><v>#DIV/0!</v></c><c r="D3"><f>TRUE()</f><v>1</v></c></row></sheetData>',
-  "S", ["text"], values, formulas);
-same([...formulas], [["S\tB2", "=A2*2"], ["S\tB3", "=A3*2"]], "shared formulas expanded, booleans skipped");
-same([...values], [["S\tB2", 2], ["S\tC2", "text"], ["S\tB3", 4], ["S\tC3", "#DIV/0!"], ["S\tD3", 1]], "cell values");
-
+  "S", ["text"]);
+same([...cells.formulas], [["S\tB2", "=A2*2"], ["S\tB3", "=A3*2"]], "shared formulas expanded, booleans skipped");
+same([...cells.values], [["S\tB2", 2], ["S\tC2", "text"], ["S\tB3", 4], ["S\tC3", "#DIV/0!"], ["S\tD3", 1]], "cell values");
 
 // odd shapes of real workbooks (tests/fixtures/odd/make.py): the page reads all but the encrypted one, and gives
 // the same formulas and values the Python package gives where openpyxl can read the file (tests/test_odd_files.py)
@@ -84,6 +84,28 @@ same([...pre.values], [["MODEL\tA1", "a\nb & <c>"], ["MODEL\tB1", 12], ["MODEL\t
   "prefixed values");
 const refused = await odd("encrypted.xlsx").then(() => "", (e) => e.message);
 same(/password-protected/.test(refused), true, "encrypted file refused with a reason");
+
+// what stands for a reference: names, tables, runs of sheets, OFFSET and INDIRECT (tests/test_follow.py)
+const follow = await readBook(readFileSync(new URL("../fixtures/follow/follow.xlsx", import.meta.url)));
+const areaText = (a) => {
+  const first = `${columnLetters(a.col1)}${a.row1}`, last = `${columnLetters(a.col2)}${a.row2}`;
+  return `${a.sheet}!${first}${last === first ? "" : `:${last}`}`;
+};
+JSON.parse(readFileSync(new URL("../fixtures/follow/cases.json", import.meta.url), "utf-8")).cases.forEach(([formula, cells, complete], i) => {
+  const reads = new Follower(follow).reads(formula, `CALC\tA${i + 1}`);
+  same(follow.formulas.get(`CALC\tA${i + 1}`), formula, `formula in A${i + 1}`);
+  same([[...new Set(reads.areas.map(areaText))].sort(), reads.complete], [[...cells].sort(), complete], `reads of ${formula}`);
+});
+for (const text of ["=[@Q1]", "=Sales[@Q1]", "=Sales[[#This Row],[Q1]]"]) {
+  same(new Follower(follow).reads(text, "DATA\tC3").areas.map(areaText), ["DATA!B3"], text);
+}
+const reached = coverage(follow.formulas, undefined, null, follow);
+same([...reached.covered].filter((k) => k.startsWith("DATA")).sort(), ["DATA\tC2", "DATA\tC3", "DATA\tC4", "DATA\tH2"], "coverage through a table and an array");
+same(follow.shared.get("DATA\tC4"), "DATA\tC2", "a formula stored as a copy");
+
+// a ZIP64 archive, as writers that stream make it (the sizes are in the extra fields)
+const zip64 = await readBook(readFileSync(new URL("../fixtures/odd/zip64.xlsx", import.meta.url)));
+same([...zip64.values], plain.values, "ZIP64 archive");
 
 // lint: the relative form, family and typed numbers of the portfolio's formulas, and every finding of a small order
 // sheet with one of each mistake (tests/lint_vectors.py, tests/fixtures/lint/make.py)

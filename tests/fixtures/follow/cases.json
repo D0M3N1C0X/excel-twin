@@ -1,0 +1,30 @@
+{
+"_note": "What each formula of the Calc sheet reads, written by hand: the formula, the cells, whether that is all. make.py puts the formulas in follow.xlsx; tests/test_follow.py and tests/js/check_engine.mjs check both engines against it.",
+"cases": [
+["=Jan!B3+Feb!B3", ["JAN!B3", "FEB!B3"], true],
+["=SUM(Jan:Mar!B2:B3)", ["JAN!B2:B3", "FEB!B2:B3", "MAR!B2:B3"], true],
+["=SUM(Sales[Amount])", ["DATA!C2:C4"], true],
+["=SUM(Sales[Q1])+Q1", ["DATA!B2:B4", "CALC!Q1"], true],
+["=SUM(Sales[[#Totals],[Q1]:[Amount]])", ["DATA!B5:C5"], true],
+["=COUNTA(Sales[[#Headers],[#Data],[Item]])", ["DATA!A1", "DATA!A2:A4"], true],
+["=ROWS(Sales)", ["DATA!A2:C4"], true],
+["=ROWS(Sales[#All])", ["DATA!A1:C5"], true],
+["=Rate*2", ["DATA!F1"], true],
+["=Doubled", ["DATA!F1", "DATA!F2"], true],
+["=SUM(Dynamic)", ["DATA!A1", "DATA!A2:A4", "DATA!C2:C4"], true],
+["=SUM(OFFSET(Data!B1,1,Data!F2,3,1))", ["DATA!B1", "DATA!F2", "DATA!D2:D4"], true],
+["=SUM(OFFSET(Data!C5,0,0,-3))", ["DATA!C5", "DATA!C3:C5"], true],
+["=INDIRECT(\"Data!C\"&Data!F2)", ["DATA!F2", "DATA!C2"], true],
+["=SUM(INDIRECT(\"Sales\"))+INDIRECT(\"'Jan'!B3\")", ["JAN!B3"], false],
+["=INDIRECT(\"Rate\")", ["DATA!F1"], true],
+["=OFFSET(Data!A1,MATCH(\"pears\",Data!A2:A4,0),2)", ["DATA!A1", "DATA!A2:A4", "DATA!C3"], true],
+["=OFFSET(Data!A1,RANDBETWEEN(1,3),0)", ["DATA!A1"], false],
+["=INDIRECT(\"R1C1\",FALSE)", [], false],
+["=OFFSET(Data!A1,-5,0)", ["DATA!A1"], false],
+["=[1]Data!B2+[1]!Sales[Amount]+Data!B2", ["DATA!B2"], true],
+["=\"Jan!B3\"&'Q''s'!A1", ["Q'S!A1"], true],
+["=Loop+1", [], true],
+["=MAX(Data!F:F,Data!2:3)", ["DATA!F1:F1048576", "DATA!A2:XFD3"], true],
+["=LOG10(5)+1E-9+Data!H2", ["DATA!H2"], true]
+]
+}

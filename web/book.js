@@ -1,12 +1,15 @@
-// Reads a workbook into two maps: the values a spreadsheet saved, and the formulas as written. Like design/xlsx.js
-// (strumenti-design 1.1.1), whose zip reader is copied below unchanged, it runs in the page with no library and
-// sends nothing anywhere; unlike it, it keeps the formulas, which the coverage needs, and expands shared formulas.
+// Reads a workbook in one pass: the values a spreadsheet saved, the formulas as written, and what the formulas can
+// point at (defined names, tables, spilled arrays). It runs in the page with no library and sends nothing anywhere.
+// excel_twin.workbook reads a file the same way in Python. The zip reader started as the one in design/xlsx.js; here a
+// part is unpacked only when it is read, and ZIP64 archives open too.
 //
 //   readBook(arrayBuffer) -> { sheetNames, hidden, values: Map(key -> value), formulas: Map(key -> "=..."),
-//                              names: Map("NAME" | "SHEET!NAME" -> [area, ...]) }
-//   parseSheet(xml, sheet, strings, values, formulas)   one sheet's XML, exported for the tests
+//       names: Map("NAME" | "SHEET!NAME" -> the text it stands for), tables: Map(NAME -> { sheet, col1, ... }),
+//       spills: Map(key of an array formula -> last cell it fills), shared: Map(key -> key it is stored as a copy of) }
+//   parseSheet(xml, sheet, strings, book, state)   one sheet's rows, exported for the tests
 
-import { columnLetters, columnNumber, key, references, shiftFormula } from "./engine.js";
+import { key } from "./engine.js";
+import { Shared, cellOf, columnLetters } from "./refs.js";
 
 const td = new TextDecoder();
 
@@ -15,7 +18,8 @@ async function inflate(bytes) {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-async function unzip(buffer) {
+// The zip's directory: { part name: () => Promise(bytes) }.
+function unzip(buffer) {
   const b = new Uint8Array(buffer);
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const requireRange = (offset, length) => {
@@ -34,19 +38,24 @@ async function unzip(buffer) {
     throw new Error("not a zip file");
   }
   requireRange(eocd, 22);
+  const long = (offset) => { requireRange(offset, 8); return Number(v.getBigUint64(offset, true)); };
   const disk = v.getUint16(eocd + 4, true);
   const directoryDisk = v.getUint16(eocd + 6, true);
   const entriesOnDisk = v.getUint16(eocd + 8, true);
-  const count = v.getUint16(eocd + 10, true);
-  const directorySize = v.getUint32(eocd + 12, true);
+  let count = v.getUint16(eocd + 10, true);
+  let directorySize = v.getUint32(eocd + 12, true);
   let p = v.getUint32(eocd + 16, true);
   const commentLength = v.getUint16(eocd + 20, true);
   requireRange(eocd, 22 + commentLength);
   if (disk !== 0 || directoryDisk !== 0 || entriesOnDisk !== count) {
     throw new Error("multi-disk workbook archives are not supported");
   }
-  if (count === 0xffff || directorySize === 0xffffffff || p === 0xffffffff) {
-    throw new Error("ZIP64 workbook archives are not supported");
+  if (count === 0xffff || directorySize === 0xffffffff || p === 0xffffffff) {      // ZIP64: the real figures are apart
+    requireRange(eocd - 20, 20);
+    const at = v.getUint32(eocd - 20, true) === 0x07064b50 ? long(eocd - 12) : -1;
+    requireRange(at, 56);
+    if (v.getUint32(at, true) !== 0x06064b50) throw new Error("damaged zip archive");
+    count = long(at + 32); directorySize = long(at + 40); p = long(at + 48);
   }
   const directoryEnd = p + directorySize;
   requireRange(p, directorySize);
@@ -59,17 +68,22 @@ async function unzip(buffer) {
     const flags = v.getUint16(p + 8, true);
     const method = v.getUint16(p + 10, true);
     const checksum = v.getUint32(p + 16, true);
-    const compressedSize = v.getUint32(p + 20, true);
-    const expandedSize = v.getUint32(p + 24, true);
+    let compressedSize = v.getUint32(p + 20, true);
+    let expandedSize = v.getUint32(p + 24, true);
     const nameLen = v.getUint16(p + 28, true);
     const extraLen = v.getUint16(p + 30, true);
     const commentLen = v.getUint16(p + 32, true);
     const diskStart = v.getUint16(p + 34, true);
-    const local = v.getUint32(p + 42, true);
+    let local = v.getUint32(p + 42, true);
     requireRange(p + 46, nameLen + extraLen + commentLen);
     if (diskStart !== 0) throw new Error("multi-disk workbook archives are not supported");
-    if (compressedSize === 0xffffffff || expandedSize === 0xffffffff || local === 0xffffffff) {
-      throw new Error("ZIP64 workbook archives are not supported");
+    for (let x = p + 46 + nameLen, end = x + extraLen; x + 4 <= end; x += 4 + v.getUint16(x + 2, true)) {
+      if (v.getUint16(x, true) !== 1) continue;                  // the ZIP64 field: only the figures that did not fit
+      let q = x + 4;
+      if (expandedSize === 0xffffffff) { expandedSize = long(q); q += 8; }
+      if (compressedSize === 0xffffffff) { compressedSize = long(q); q += 8; }
+      if (local === 0xffffffff) local = long(q);
+      break;
     }
     if (flags & 1) throw new Error("password-protected Excel files are not supported");
     // some writers use backslashes or a leading slash in part names; Excel reads them as /-separated paths
@@ -84,16 +98,18 @@ async function unzip(buffer) {
     requireRange(dataStart, compressedSize);
     // the central directory names the entry; a local header that disagrees (seen in the wild) is not trusted
     const compressed = b.subarray(dataStart, dataStart + compressedSize);
-    let data;
-    if (method === 0) data = compressed;
-    else if (method === 8) {
-      try { data = await inflate(compressed); }
-      catch { throw new Error("damaged compressed data in workbook"); }
-    } else throw new Error("unsupported compression method in workbook");
-    if (data.length !== expandedSize || crc32(data) !== checksum) {
-      throw new Error("damaged or incomplete zip entry");
-    }
-    files[name] = data;
+    files[name] = async () => {
+      let data;
+      if (method === 0) data = compressed;
+      else if (method === 8) {
+        try { data = await inflate(compressed); }
+        catch { throw new Error("damaged compressed data in workbook"); }
+      } else throw new Error("unsupported compression method in workbook");
+      if (data.length !== expandedSize || crc32(data) !== checksum) {
+        throw new Error("damaged or incomplete zip entry");
+      }
+      return data;
+    };
     p += 46 + nameLen + extraLen + commentLen;
   }
   if (p > directoryEnd) throw new Error("damaged zip directory");
@@ -115,9 +131,19 @@ const ENTITY = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 const unescapeXml = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e) =>
   e[0] === "#" ? String.fromCodePoint(e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10))
     : ENTITY[e] ?? m);
-const attr = (tag, name) => { const m = tag.match(new RegExp(`\\s${name}="([^"]*)"`)); return m ? unescapeXml(m[1]) : null; };
+// The attributes of a tag, by local name: r:id is "id" here.
+const ATTRIBUTE = /([\w.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+function attributes(tag) {
+  const out = {};
+  for (const m of tag.matchAll(ATTRIBUTE)) {
+    const v = m[2] ?? m[3];
+    out[m[1]] = v.includes("&") ? unescapeXml(v) : v;
+  }
+  return out;
+}
 // Text as an XML parser gives it: CDATA kept as written, line ends normalised to \n, entities decoded.
 export function xmlText(raw) {
+  if (!raw.includes("&") && !raw.includes("\r") && !raw.includes("<")) return raw;
   return raw.replace(/\r\n?/g, "\n").split(/(<!\[CDATA\[[\s\S]*?\]\]>)/)
     .map((part, i) => (i % 2 ? part.slice(9, -3) : unescapeXml(part))).join("");
 }
@@ -125,58 +151,65 @@ export function xmlText(raw) {
 const textOf = (xml) => [...xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, "").matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)]
   .map((m) => xmlText(m[1])).join("");
 
-const ERROR_TYPE = "e";
+const newBook = () => ({ sheetNames: [], hidden: [], values: new Map(), formulas: new Map(), names: new Map(), tables: new Map(), spills: new Map(), shared: new Map() });
+const ROW = /<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g;
+const CELL = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
+const FORMULA = /<f\b([^>]*?)(?:\/>|>([\s\S]*?)<\/f>)/;
+const VALUE = /<v(?:\s[^>]*)?>([\s\S]*?)<\/v>/;
+const PLAIN = /^[A-Z]{1,3}\d+$/;
 
-export function parseSheet(xml, sheet, strings, values, formulas) {
-  const shared = new Map();                     // si -> { text, col, row }
-  // A cell without an r attribute follows the one before it, and a row without one follows the row before.
-  let rowNumber = 0;
-  for (const rm of xml.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
-    const r = Number(attr(`<x${rm[1]}>`, "r"));
-    rowNumber = Number.isInteger(r) && r > 0 ? r : rowNumber + 1;
-    let colNumber = 0;
-  for (const m of (rm[2] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-    const tag = m[1], inner = m[2] ?? "";
-    let ref = attr(tag, "r");
-    const parts = ref && /^\$?([A-Z]{1,3})\$?(\d+)$/.exec(ref.toUpperCase());
-    if (parts) { ref = `${parts[1]}${parts[2]}`; colNumber = columnNumber(parts[1]); }
-    else { colNumber += 1; ref = `${columnLetters(colNumber)}${rowNumber}`; }
-    const t = attr(tag, "t") ?? "n";
-    const k = key(sheet, ref);
-    const f = /<f\b([^>]*?)(?:\/>|>([\s\S]*?)<\/f>)/.exec(inner);
-    if (f) {
-      let text = f[2] != null ? xmlText(f[2]) : "";
-      const ftag = f[1];
-      if (attr(ftag, "t") === "shared") {
-        const si = attr(ftag, "si");
-        const [, letters, row] = /^([A-Z]+)(\d+)$/.exec(ref);
-        if (text) shared.set(si, { text, col: columnNumber(letters), row: Number(row) });
-        else if (shared.has(si)) {
-          const s = shared.get(si);
-          text = shiftFormula(s.text, Number(row) - s.row, columnNumber(letters) - s.col);
-        }
+// state goes with a sheet read in pieces: the last row's number and the formulas its copies refer to.
+export function parseSheet(xml, sheet, strings, book = newBook(), state = { row: 0, masters: new Map() }) {
+  const { values, formulas } = book, head = key(sheet, "");
+  for (const rm of xml.matchAll(ROW)) {
+    // a cell without an address follows the one before it, and a row without a number follows the row before
+    const r = Number(attributes(rm[1]).r);
+    state.row = Number.isInteger(r) && r > 0 ? r : state.row + 1;
+    let col = 0;
+    if (!rm[2]) continue;
+    for (const m of rm[2].matchAll(CELL)) {
+      const a = attributes(m[1]), inner = m[2] ?? "";
+      let ref = a.r;
+      if (ref && !PLAIN.test(ref)) { ref = ref.replaceAll("$", "").toUpperCase(); if (!PLAIN.test(ref)) ref = ""; }
+      if (ref) col = cellOf(ref)[0]; else ref = `${columnLetters(++col)}${state.row}`;
+      if (!inner) continue;
+      const k = head + ref, t = a.t ?? "n";
+      const f = inner.includes("<f") ? FORMULA.exec(inner) : null;
+      if (f) {
+        let text = f[2] ? xmlText(f[2]) : "";
+        if (text) text = `=${text}`;
+        const kind = f[1] ? attributes(f[1]) : {};
+        if (kind.t === "shared") {
+          if (text) state.masters.set(kind.si, [k, new Shared(text, ref)]);
+          else if (state.masters.has(kind.si)) {
+            const [first, master] = state.masters.get(kind.si);
+            text = master.at(ref);
+            book.shared.set(k, first);
+          }
+        } else if (kind.t === "array" && text) {
+          const last = (kind.ref ?? "").split(":").at(-1).replaceAll("$", "");
+          if (last && last !== ref) book.spills.set(k, last);
+        } else if (kind.t === "dataTable") text = "";             // a what-if table: Excel fills it, no formula to read
+        // LibreOffice saves a typed TRUE or FALSE as =TRUE() or =FALSE(): a constant (_cells.BOOLEAN in Python)
+        if (text && !/^=(TRUE|FALSE)\(\)$/i.test(text)) formulas.set(k, text);
       }
-      // LibreOffice saves a typed TRUE or FALSE as =TRUE() or =FALSE(): a constant (coverage.BOOLEAN in Python)
-      if (text && !/^(TRUE|FALSE)\(\)$/i.test(text)) formulas.set(k, `=${text}`);
-    }
-    const v = /<v(?:\s[^>]*)?>([\s\S]*?)<\/v>/.exec(inner);
-    let value = null;
-    if (t === "inlineStr") value = textOf(inner);
-    else if (v) {
+      if (t === "inlineStr" && inner.includes("<is")) { values.set(k, textOf(inner)); continue; }
+      const v = VALUE.exec(inner);
+      if (!v || v[1] === "") continue;
       const raw = xmlText(v[1]);
-      if (t === "s") value = strings[Number(raw)] ?? "";
-      else if (t === "b") value = raw === "1";
-      else if (t === "str" || t === ERROR_TYPE || t === "d") value = raw;     // t="d": an ISO 8601 date, kept as text
-      else if (raw !== "") { const n = Number(raw); value = Number.isNaN(n) ? raw : n; }
+      if (t === "n") { const n = Number(raw); values.set(k, Number.isNaN(n) ? raw : n); }
+      else if (t === "s") values.set(k, strings[Number(raw)] ?? "");
+      else if (t === "b") values.set(k, /^\s*(1|true)\s*$/i.test(raw));
+      else values.set(k, raw);                                   // text, an error, or an ISO 8601 date kept as text
     }
-    if (value !== null && (value !== "" || ["s", "str", "inlineStr"].includes(t))) values.set(k, value);
   }
-  }
+  return book;
 }
 
 // Where a relationship's target lives: relative to the folder of the part that owns it, or from the package root.
 function resolve(owner, target) {
-  if (target.startsWith("/")) return target.slice(1);
+  target = target.replaceAll("\\", "/");
+  if (target.startsWith("/")) return target.replace(/^\/+/, "");
   const parts = owner.split("/").slice(0, -1);
   for (const seg of target.split("/")) {
     if (seg === "..") parts.pop(); else if (seg && seg !== ".") parts.push(seg);
@@ -185,56 +218,73 @@ function resolve(owner, target) {
 }
 const relsOf = (part) => { const i = part.lastIndexOf("/"); return `${part.slice(0, i + 1)}_rels/${part.slice(i + 1)}.rels`; };
 
-export async function readBook(buffer) {
-  const files = await unzip(buffer);
-  // part names are case-insensitive in a package
-  const lower = new Map(Object.keys(files).map((n) => [n.toLowerCase(), n]));
-  // a prefixed vocabulary (<x:c>, used by some writers) reads like the default one
-  const read = (name) => { const n = lower.get(name.toLowerCase()); return n ? td.decode(files[n]).replace(/<(\/?)[A-Za-z_][\w.-]*:(?=[A-Za-z_])/g, "<$1") : null; };
-  const relations = (part) => [...(read(relsOf(part)) ?? "").matchAll(/<Relationship\b[^>]*>/g)]
-    .map((m) => ({ id: attr(m[0], "Id"), type: attr(m[0], "Type") ?? "", target: attr(m[0], "Target") ?? "",
-      external: attr(m[0], "TargetMode") === "External" }));
-  // the workbook is the package's office document; xl/workbook.xml is only the usual place
-  const main = relations("").find((r) => /\/officeDocument$/.test(r.type) && !r.external);
-  const workbookPart = main ? resolve("", main.target) : "xl/workbook.xml";
-  const book = read(workbookPart);
-  if (!book) throw new Error("not an Excel workbook (.xlsx)");
-  const rels = relations(workbookPart);
-  const targets = new Map(rels.map((r) => [r.id, resolve(workbookPart, r.target)]));
-  const strings = [];
-  const sstRel = rels.find((r) => /\/sharedStrings$/.test(r.type));
-  const sst = read(sstRel ? resolve(workbookPart, sstRel.target) : "xl/sharedStrings.xml");
-  // a shared string's "_x005F_" escape is undone as openpyxl undoes it; other _xHHHH_ escapes stay as written
-  if (sst) for (const m of sst.matchAll(/<si(?:\s[^>]*)?>([\s\S]*?)<\/si>/g)) strings.push(textOf(m[1]).replaceAll("x005F_", ""));
-  const sheetNames = [], hidden = [], values = new Map(), formulas = new Map();
-  for (const m of book.matchAll(/<sheet\b[^>]*>/g)) {
-    // the relationship id is r:id, whatever prefix the file binds to the relationships namespace
-    const name = attr(m[0], "name"), rid = attr(m[0], "r:id") ?? /\s[A-Za-z_][\w.-]*:id="([^"]*)"/.exec(m[0])?.[1];
-    const target = targets.get(rid);
-    if (!name || !target) continue;
-    const xml = read(target);
-    if (xml == null) continue;
-    sheetNames.push(name);
-    if (/hidden/.test(attr(m[0], "state") ?? "")) hidden.push(name);
-    parseSheet(xml, name, strings, values, formulas);
+// a prefixed vocabulary (<x:c>, used by some writers) reads like the default one
+const plainTags = (xml) => (/<[A-Za-z_][\w.-]*:/.test(xml) ? xml.replace(/<(\/?)[A-Za-z_][\w.-]*:(?=[A-Za-z_])/g, "<$1") : xml);
+
+// A part as text, in pieces cut after `end`: a sheet of a million rows does not fit in one string.
+const PIECE = 1 << 24;
+function* pieces(bytes, end) {
+  const utf16 = (bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff);
+  const decoder = new TextDecoder(!utf16 ? "utf-8" : bytes[0] === 0xff ? "utf-16le" : "utf-16be");
+  let rest = "";
+  for (let i = 0; i < bytes.length; i += PIECE) {
+    const text = rest + decoder.decode(bytes.subarray(i, i + PIECE), { stream: i + PIECE < bytes.length });
+    if (i + PIECE >= bytes.length) { yield plainTags(text); return; }
+    const m = [...text.slice(-(1 << 20)).matchAll(end)].at(-1);
+    const cut = m ? Math.max(text.length - (1 << 20), 0) + m.index + m[0].length : 0;
+    if (cut) yield plainTags(text.slice(0, cut));
+    rest = text.slice(cut);
   }
-  return { sheetNames, hidden, values, formulas, names: definedNames(book) };
 }
 
-// The defined names that point at cells, as coverage.names_from_file reads them: Excel's own (_xlnm.) and names
-// that are not references are left out; a name local to a sheet is keyed "SHEET!NAME".
-export function definedNames(book) {
-  const sheets = [...book.matchAll(/<sheet\b[^>]*>/g)].map((m) => attr(m[0], "name"));
-  const out = new Map();
-  for (const m of book.matchAll(/<definedName\b([^>]*)>([^<]*)<\/definedName>/g)) {
-    const name = attr(`<x${m[1]}>`, "name");
-    if (!name || name.startsWith("_xlnm.")) continue;
-    const areas = references(unescapeXml(m[2]), "").filter((a) => a.sheet);
-    if (!areas.length) continue;
-    const local = attr(`<x${m[1]}>`, "localSheetId");
-    const key = local != null && Number(local) < sheets.length
-      ? `${sheets[Number(local)].toUpperCase()}!${name.toUpperCase()}` : name.toUpperCase();
-    out.set(key, areas);
+export async function readBook(buffer) {
+  const files = unzip(buffer);
+  // part names are case-insensitive in a package
+  const lower = new Map(Object.keys(files).map((n) => [n.toLowerCase(), n]));
+  const bytes = async (name) => { const n = lower.get(name.toLowerCase()); return n ? files[n]() : null; };
+  const read = async (name) => { const b = await bytes(name); return b && [...pieces(b, />/g)].join(""); };
+  const relations = async (part) => [...((await read(relsOf(part))) ?? "").matchAll(/<Relationship\b([^>]*)>/g)]
+    .map((m) => attributes(m[1])).filter((a) => a.TargetMode !== "External")
+    .map((a) => ({ id: a.Id, type: a.Type ?? "", target: resolve(part, a.Target ?? "") }));
+  // the workbook is the package's office document; xl/workbook.xml is only the usual place
+  const main = (await relations("")).find((r) => /\/officeDocument$/.test(r.type));
+  const workbookPart = main ? main.target : "xl/workbook.xml";
+  const xml = await read(workbookPart);
+  if (!xml) throw new Error("not an Excel workbook (.xlsx)");
+  const rels = await relations(workbookPart);
+  const strings = [];
+  const sst = await bytes(rels.find((r) => /\/sharedStrings$/.test(r.type))?.target ?? "xl/sharedStrings.xml");
+  // a shared string's "_x005F_" escape is undone as openpyxl undoes it; other _xHHHH_ escapes stay as written
+  if (sst) for (const piece of pieces(sst, /<\/(?:[\w.-]+:)?si>/g)) {
+    for (const m of piece.matchAll(/<si(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/si>)/g)) strings.push(textOf(m[1] ?? "").replaceAll("x005F_", ""));
   }
-  return out;
+  const book = newBook(), listed = [];           // every sheet, chart sheets too: a local name counts them
+  for (const m of xml.matchAll(/<sheet\b([^>]*)>/g)) {
+    const a = attributes(m[1]), rel = rels.find((r) => r.id === a.id);
+    listed.push(a.name ?? "");
+    const data = a.name && rel && /(?:\/worksheet|acrosheet)$/.test(rel.type) ? await bytes(rel.target) : null;
+    if (!data) continue;
+    book.sheetNames.push(a.name);
+    if (/hidden/i.test(a.state ?? "")) book.hidden.push(a.name);
+    const state = { row: 0, masters: new Map() };
+    for (const piece of pieces(data, /<\/(?:[\w.-]+:)?row>/g)) parseSheet(piece, a.name, strings, book, state);
+    for (const r of await relations(rel.target)) if (/\/table$/.test(r.type)) addTable((await read(r.target)) ?? "", a.name, book);
+  }
+  for (const m of xml.matchAll(/<definedName\b([^>]*)>([^<]*)<\/definedName>/g)) {
+    const a = attributes(m[1]);
+    if (!a.name || a.name.startsWith("_xlnm.")) continue;        // Excel's own: print areas, filters
+    const local = a.localSheetId !== undefined ? listed[Number(a.localSheetId)] : undefined;
+    book.names.set((local !== undefined ? `${local}!` : "").toUpperCase() + a.name.toUpperCase(), xmlText(m[2]).trim());
+  }
+  return book;
+}
+
+function addTable(xml, sheet, book) {
+  const head = /<table\b([^>]*)>/.exec(xml), a = head ? attributes(head[1]) : {};
+  const m = /^([A-Z]{1,3}\d+)(?::([A-Z]{1,3}\d+))?$/.exec((a.ref ?? "").replaceAll("$", ""));
+  if (!m) return;
+  const [col1, row1] = cellOf(m[1]), [col2, row2] = cellOf(m[2] ?? m[1]);
+  const table = { sheet: sheet.toUpperCase(), col1, row1, col2, row2, headers: Number(a.headerRowCount ?? 1), totals: Number(a.totalsRowCount ?? 0),
+    columns: [...xml.matchAll(/<tableColumn\b([^>]*)>/g)].map((c) => (attributes(c[1]).name ?? "").toUpperCase()) };
+  for (const name of [a.displayName, a.name]) if (name) book.tables.set(name.toUpperCase(), table);
 }
