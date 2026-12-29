@@ -19,12 +19,12 @@ function start() {
   };
 }
 
-let opened = null;                               // the workbook "check" goes back to, if the worker that held it is gone
+let opened = null;                               // the workbook the other tasks go back to, if the worker that held it is gone
 let held = null;
 async function here(task, input) {
   const { tasks } = await import("./worker.js");
   if (task === "open") held = input;
-  else if (task === "check" && held !== opened) { held = opened; await tasks.open(opened); }
+  else if (task !== "read" && held !== opened) { held = opened; await tasks.open(opened); }
   return tasks[task](input);
 }
 

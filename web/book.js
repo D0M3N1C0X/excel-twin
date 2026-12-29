@@ -5,7 +5,8 @@
 //
 //   readBook(arrayBuffer) -> { sheetNames, hidden, values: Map(key -> value), formulas: Map(key -> "=..."),
 //       names: Map("NAME" | "SHEET!NAME" -> the text it stands for), tables: Map(NAME -> { sheet, col1, ... }),
-//       spills: Map(key of an array formula -> last cell it fills), shared: Map(key -> key it is stored as a copy of) }
+//       spills: Map(key of an array formula -> last cell it fills), shared: Map(key -> key it is stored as a copy of),
+//       dates: Map(key of a number shown as a date -> "2026-01-31", "" when it is only a time) }
 //   parseSheet(xml, sheet, strings, book, state)   one sheet's rows, exported for the tests
 
 import { key } from "./engine.js";
@@ -151,12 +152,36 @@ export function xmlText(raw) {
 const textOf = (xml) => [...xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, "").matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)]
   .map((m) => xmlText(m[1])).join("");
 
-const newBook = () => ({ sheetNames: [], hidden: [], values: new Map(), formulas: new Map(), names: new Map(), tables: new Map(), spills: new Map(), shared: new Map() });
+const newBook = () => ({ sheetNames: [], hidden: [], values: new Map(), formulas: new Map(), names: new Map(), tables: new Map(), spills: new Map(), shared: new Map(), dates: new Map() });
 const ROW = /<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g;
 const CELL = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
 const FORMULA = /<f\b([^>]*?)(?:\/>|>([\s\S]*?)<\/f>)/;
 const VALUE = /<v(?:\s[^>]*)?>([\s\S]*?)<\/v>/;
 const PLAIN = /^[A-Z]{1,3}\d+$/;
+
+// The dates a workbook writes as numbers: which cell styles show one, by the rules excel_twin.workbook follows.
+const DATE_FORMATS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 46, 47]), DURATION = /\[(?:hh?|mm?|ss?)\]/i;
+function dateStyles(xml) {
+  const codes = new Map(), out = new Map();      // style -> "date" or "duration"
+  for (const m of xml.matchAll(/<numFmt\b([^>]*)>/g)) { const a = attributes(m[1]), id = Number(a.numFmtId); if (!codes.has(id)) codes.set(id, a.formatCode ?? ""); }
+  const own = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(xml);
+  let n = 0;
+  for (const m of own ? own[1].matchAll(/<xf\b([^>]*)>/g) : []) {
+    const id = Number(attributes(m[1]).numFmtId ?? 0), code = (codes.get(id) || "").split(";")[0];
+    if (code ? DURATION.test(code) : id === 46) out.set(String(n), "duration");
+    else if (code ? /(?<![_\\])[dmhys]/i.test(code.replace(/".*?"|\[(?!hh?\]|mm?\]|ss?\])[^\]]*\]/g, "")) : DATE_FORMATS.has(id)) out.set(String(n), "date");
+    n += 1;
+  }
+  return out;
+}
+function dateOf(v, kind, from1904) {             // null: no date stands for this number
+  if (kind === "duration") return "";
+  const day = Math.floor(v), ms = Math.round((v - day) * 86400000);
+  if (v >= 0 && v < 1 && ms < 86400000) return "";
+  const at = new Date((from1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30)) + (day + (v > 0 && v < 60 && !from1904 ? 1 : 0)) * 86400000 + ms);
+  const year = at.getUTCFullYear();
+  return year >= 1 && year <= 9999 ? `${String(year).padStart(4, "0")}-${String(at.getUTCMonth() + 1).padStart(2, "0")}-${String(at.getUTCDate()).padStart(2, "0")}` : null;
+}
 
 // state goes with a sheet read in pieces: the last row's number and the formulas its copies refer to.
 export function parseSheet(xml, sheet, strings, book = newBook(), state = { row: 0, masters: new Map() }) {
@@ -197,9 +222,15 @@ export function parseSheet(xml, sheet, strings, book = newBook(), state = { row:
       const v = VALUE.exec(inner);
       if (!v || v[1] === "") continue;
       const raw = xmlText(v[1]);
-      if (t === "n") { const n = Number(raw); values.set(k, Number.isNaN(n) ? raw : n); }
+      if (t === "n") {
+        const n = Number(raw), kind = Number.isNaN(n) ? undefined : state.styles?.get(a.s ?? "0");
+        values.set(k, Number.isNaN(n) ? raw : n);
+        const date = kind ? dateOf(n, kind, state.from1904) : null;
+        if (date !== null) book.dates.set(k, date);
+      }
       else if (t === "s") values.set(k, strings[Number(raw)] ?? "");
       else if (t === "b") values.set(k, /^\s*(1|true)\s*$/i.test(raw));
+      else if (t === "d" && /^(?:\d{4}-\d\d-\d\d|\d\d:\d\d|P)/.test(raw)) { values.set(k, raw); book.dates.set(k, raw[4] === "-" ? raw.slice(0, 10) : ""); }
       else values.set(k, raw);                                   // text, an error, or an ISO 8601 date kept as text
     }
   }
@@ -258,6 +289,8 @@ export async function readBook(buffer) {
   if (sst) for (const piece of pieces(sst, /<\/(?:[\w.-]+:)?si>/g)) {
     for (const m of piece.matchAll(/<si(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/si>)/g)) strings.push(textOf(m[1] ?? "").replaceAll("x005F_", ""));
   }
+  const styles = dateStyles((await read(rels.find((r) => /\/styles$/.test(r.type))?.target ?? "xl/styles.xml")) ?? "");
+  const from1904 = /<workbookPr\b[^>]*\bdate1904\s*=\s*["'](?:1|true)["']/.test(xml);
   const book = newBook(), listed = [];           // every sheet, chart sheets too: a local name counts them
   for (const m of xml.matchAll(/<sheet\b([^>]*)>/g)) {
     const a = attributes(m[1]), rel = rels.find((r) => r.id === a.id);
@@ -266,7 +299,7 @@ export async function readBook(buffer) {
     if (!data) continue;
     book.sheetNames.push(a.name);
     if (/hidden/i.test(a.state ?? "")) book.hidden.push(a.name);
-    const state = { row: 0, masters: new Map() };
+    const state = { row: 0, masters: new Map(), styles, from1904 };
     for (const piece of pieces(data, /<\/(?:[\w.-]+:)?row>/g)) parseSheet(piece, a.name, strings, book, state);
     for (const r of await relations(rel.target)) if (/\/table$/.test(r.type)) addTable((await read(r.target)) ?? "", a.name, book);
   }

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.0 — 2026-12-29
+
+A guide to any workbook in plain words, for whoever receives a file somebody else built.
+
+- `excel-twin explain model.xlsx` writes what the workbook starts from (each typed number, and how many formulas depend
+  on it), each calculation once in words however many cells it was copied to, the results nothing else reads, and which
+  sheet reads which. Markdown by default, one HTML page with `--html`, in English or Italian. Fixed rules, no AI.
+- The demo shows the same guide under the map, with a drawing of how the sheets are linked, and downloads it.
+- A lookup that takes the nearest value (`VLOOKUP` without `FALSE`, `MATCH` without `0`) is worded as such.
+- Python and the page write the same guide on every one of the 6,953 public workbooks both can read.
+- The page reads dates as dates (cell styles, the 1904 calendar, ISO cells).
+- Fixed: the sales plan of `excel-twin example --plan` had lost its row of headings. The three slips have not moved.
+
 ## 0.8.0 — 2026-12-28
 
 A new engine under the same commands, tried on 6,959 public workbooks in Python and in the page.

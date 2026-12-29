@@ -82,6 +82,15 @@
   .legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
   tr.is-hit td { background: var(--accent-wash); }
   .fix { display: inline-flex; gap: 8px; align-items: center; } .fix code { font-family: var(--mono); font-size: 13px; color: var(--good); overflow-wrap: anywhere; }
+  .guide h3 { font-size: 17px; margin: 26px 0 4px; } .guide > p { max-width: 72ch; margin: 6px 0; } .guide .small { color: var(--muted); font-size: 14px; margin-top: 22px; }
+  .guide.is-short { max-height: 560px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent); }
+  .guide .wide { overflow-x: auto; margin: 10px 0; } .guide table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+  .guide th, .guide td { text-align: left; vertical-align: top; padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); min-width: 90px; } .guide th { color: var(--muted); font-weight: 600; }
+  .guide td:nth-child(3) { min-width: 200px; } .guide code { font-size: 13px; overflow-wrap: anywhere; } .guide ul { padding-left: 20px; }
+  @media (max-width: 640px) { .guide thead { position: absolute; left: -9999px; } .guide table, .guide tbody, .guide tr, .guide td { display: block; } .guide tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .guide td, .guide td:nth-child(3) { border: 0; padding: 1px 0; min-width: 0; } .guide td:first-child { font-weight: 600; } .guide td + td::before { content: attr(data-h) ": "; color: var(--muted); } }
+  .guide .flow rect { fill: var(--surface-2, transparent); stroke: var(--muted); stroke-width: 1.5; } .guide .flow text { fill: var(--ink); font-size: 13px; font-weight: 600; } .guide .flow .link { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+  .guide .flow .is-data rect, .guide .flow .is-results rect { stroke-width: 2.5; stroke: var(--accent, currentColor); }
 </style>
 </head>
 <body>
@@ -143,6 +152,7 @@
     <div id="risultati">
       <div class="verdict" id="verdict" role="status"></div>
       <div class="s-kpis" id="kpis"></div>
+      <p class="note" id="guide-jump" hidden><a href="#guide-card" data-i18n="guideJump">Is this file new to you? Read what it does, in plain words</a></p>
 
       <div class="s-card" id="lint-card">
         <h2 data-i18n="lintTitle">Mistakes the workbook shows by itself</h2>
@@ -167,6 +177,14 @@
         <div class="map-wrap"><canvas id="map" role="img"></canvas><div class="map-tip" id="map-tip" hidden></div></div>
         <div class="legend" id="map-legend"></div>
         <div class="s-actions"><button type="button" class="s-btn is-small is-primary" id="map-png" data-i18n="mapPng">Download the map (PNG)</button></div>
+      </div>
+
+      <div class="s-card" id="guide-card">
+        <h2 data-i18n="guideTitle">What this workbook does</h2>
+        <p class="s-sub" data-i18n="guideSub">A guide for whoever receives the file: the data it starts from, each calculation in plain words, the results, and how the sheets are linked. It is written by fixed rules from the formulas and the labels in the file, in this page.</p>
+        <div class="guide is-short" id="guide"></div>
+        <div class="s-actions"><button type="button" class="s-btn is-small" id="guide-more" aria-controls="guide" aria-expanded="false" data-i18n="guideMore">Show the whole guide</button>
+          <button type="button" class="s-btn is-small is-primary" id="guide-save" data-i18n="guideSave">Download the guide (HTML)</button></div>
       </div>
 
       <div class="s-card" id="start-card" hidden>

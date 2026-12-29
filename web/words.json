@@ -1,0 +1,639 @@
+{
+ "en": {
+  "and": "and",
+  "empty": "empty text",
+  "nothing": "nothing",
+  "of": "{1} (sheet {2})",
+  "places": {
+   "label": "“{1}”",
+   "above": "the cell above",
+   "left": "the cell to the left",
+   "up": "the {1} cells above",
+   "outside": "{1} of another workbook",
+   "row": "column {1} of the same row",
+   "rows": "columns {1} of the same row",
+   "column": "the “{1}” column"
+  },
+  "signs": {
+   "*": "×",
+   "/": "÷",
+   "-": "−"
+  },
+  "compare": {
+   "=": "is",
+   "<>": "is not",
+   "<": "is less than",
+   ">": "is more than",
+   "<=": "is at most",
+   ">=": "is at least"
+  },
+  "round": {
+   "ROUND": [
+    "{1}, rounded to a whole number",
+    "{1}, rounded to 1 decimal",
+    "{1}, rounded to {2} decimals"
+   ],
+   "ROUNDUP": [
+    "{1}, rounded up to a whole number",
+    "{1}, rounded up to 1 decimal",
+    "{1}, rounded up to {2} decimals"
+   ],
+   "ROUNDDOWN": [
+    "{1}, rounded down to a whole number",
+    "{1}, rounded down to 1 decimal",
+    "{1}, rounded down to {2} decimals"
+   ]
+  },
+  "lookup": "the value of {1} where {2} is {3}",
+  "alone": {
+   "TODAY": "today's date",
+   "NOW": "the current date and time",
+   "ROW": "this row's number",
+   "COLUMN": "this column's number",
+   "TRUE": "true",
+   "FALSE": "false",
+   "RAND": "a random number",
+   "PI": "pi",
+   "NA": "“not available”"
+  },
+  "calls": {
+   "SUM": "the sum of {*}",
+   "AVERAGE": "the average of {*}",
+   "MEDIAN": "the median of {*}",
+   "MIN": "the smallest of {*}",
+   "MAX": "the largest of {*}",
+   "COUNT": "how many numbers there are in {*}",
+   "COUNTA": "how many filled cells there are in {*}",
+   "COUNTBLANK": "how many empty cells there are in {*}",
+   "PRODUCT": "the product of {*}",
+   "SUMPRODUCT": "the sum of the products of {*}",
+   "CONCATENATE": "the text of {*} joined",
+   "CONCAT": "the text of {*} joined",
+   "SUMIF": "the sum of {1} where {2}",
+   "SUMIFS": "the sum of {1} where {2}",
+   "AVERAGEIF": "the average of {1} where {2}",
+   "AVERAGEIFS": "the average of {1} where {2}",
+   "COUNTIF": "how many cells there are where {2}",
+   "COUNTIFS": "how many rows there are where {2}",
+   "IF": {
+    "2": "{2} if {1}",
+    "3": "{2} if {1}, otherwise {3}"
+   },
+   "IFERROR": {
+    "2": "{1} (or {2}, if that gives an error)"
+   },
+   "IFNA": {
+    "2": "{1} (or {2}, if nothing is found)"
+   },
+   "VLOOKUP": {
+    "3": "column {3} of {2}, in the row of {1}",
+    "4": "column {3} of {2}, in the row of {1}"
+   },
+   "HLOOKUP": {
+    "3": "row {3} of {2}, in the column of {1}",
+    "4": "row {3} of {2}, in the column of {1}"
+   },
+   "XLOOKUP": {
+    "3": "the value of {3} where {2} is {1}",
+    "4": "the value of {3} where {2} is {1} (or {4}, if nothing is found)"
+   },
+   "MATCH": {
+    "2": "the position of {1} in {2}",
+    "3": "the position of {1} in {2}"
+   },
+   "INDEX": {
+    "2": "item number {2} of {1}",
+    "3": "row {2}, column {3} of {1}"
+   },
+   "ABS": {
+    "1": "{1} without its sign"
+   },
+   "INT": {
+    "1": "the whole part of {1}"
+   },
+   "SQRT": {
+    "1": "the square root of {1}"
+   },
+   "NOT": {
+    "1": "not ({1})"
+   },
+   "ISBLANK": {
+    "1": "{1} is empty"
+   },
+   "ISNUMBER": {
+    "1": "{1} is a number"
+   },
+   "ISERROR": {
+    "1": "{1} is an error"
+   },
+   "YEAR": {
+    "1": "the year of {1}"
+   },
+   "MONTH": {
+    "1": "the month of {1}"
+   },
+   "DAY": {
+    "1": "the day of {1}"
+   },
+   "EOMONTH": {
+    "2": "the last day of the month, {2} months from {1}"
+   },
+   "EDATE": {
+    "2": "the date {2} months from {1}"
+   },
+   "DATE": {
+    "3": "the date with year {1}, month {2}, day {3}"
+   },
+   "TEXT": {
+    "2": "{1} written as {2}"
+   },
+   "VALUE": {
+    "1": "{1} as a number"
+   },
+   "LEN": {
+    "1": "the length of {1}"
+   },
+   "TRIM": {
+    "1": "{1} without extra spaces"
+   },
+   "UPPER": {
+    "1": "{1} in capitals"
+   },
+   "LEFT": {
+    "1": "the first character of {1}",
+    "2": "the first {2} characters of {1}"
+   },
+   "RIGHT": {
+    "1": "the last character of {1}",
+    "2": "the last {2} characters of {1}"
+   },
+   "MID": {
+    "3": "{3} characters of {1}, from number {2}"
+   },
+   "HYPERLINK": {
+    "1": "a link to {1}",
+    "2": "a link called {2}"
+   },
+   "MAXIFS": "the largest of {1} where {2}",
+   "MINIFS": "the smallest of {1} where {2}",
+   "RANK": {
+    "2": "the rank of {1} in {2}",
+    "3": "the rank of {1} in {2}"
+   },
+   "RANK.EQ": {
+    "2": "the rank of {1} in {2}",
+    "3": "the rank of {1} in {2}"
+   },
+   "PMT": {
+    "3": "the instalment of a loan of {3}, at rate {1}, in {2} payments"
+   },
+   "NPV": {
+    "2": "today's value of {2}, at rate {1}"
+   },
+   "IRR": {
+    "1": "the rate of return of {1}"
+   },
+   "LARGE": {
+    "2": "number {2} among the largest of {1}"
+   },
+   "SMALL": {
+    "2": "number {2} among the smallest of {1}"
+   }
+  },
+  "guide": {
+   "title": "Guide to {1}",
+   "noFormulas": "The file has {1} and no formulas: it holds data, not calculations.",
+   "intro": "The file has {1} and {2}, but only {3}: the rest are copies.",
+   "sheets": [
+    "{1} sheet",
+    "{1} sheets"
+   ],
+   "formulas": [
+    "{1} formula",
+    "{1} formulas"
+   ],
+   "distinct": [
+    "{1} different calculation",
+    "{1} different calculations"
+   ],
+   "numbers": [
+    "{1} typed number",
+    "{1} typed numbers"
+   ],
+   "texts": [
+    "{1} text",
+    "{1} texts"
+   ],
+   "cells": [
+    "{1} cell",
+    "{1} cells"
+   ],
+   "more": [
+    "and {1} other block",
+    "and {1} other blocks"
+   ],
+   "unnamed": "(no label)",
+   "hidden": "hidden",
+   "sheetsTitle": "The sheets",
+   "sheetsHead": [
+    "Sheet",
+    "What it is for",
+    "What it holds",
+    "Reads from"
+   ],
+   "roles": {
+    "data": "Data the other sheets use",
+    "calc": "Calculations other sheets use",
+    "results": "Final results",
+    "both": "Data, calculations and results together",
+    "checks": "Checks",
+    "notes": "Text only",
+    "apart": "Data no formula in another sheet uses",
+    "empty": "Empty"
+   },
+   "mapNote": "How the sheets are linked: each one reads the sheets to its left.",
+   "mapAlt": "Which sheet reads which",
+   "inputsTitle": "The data to start from",
+   "inputsNote": "What somebody typed and the formulas use. Changing one of these changes the results.",
+   "inputsHead": [
+    "What",
+    "Where",
+    "Value",
+    "Used by"
+   ],
+   "inputsMore": [
+    "{1} smaller block of data is not listed.",
+    "{1} smaller blocks of data are not listed."
+   ],
+   "stepsTitle": "The calculations",
+   "stepsNote": "Each calculation once, however many cells it was copied to. Names in quotes are the labels found on the sheet.",
+   "stepsHead": [
+    "What",
+    "Where",
+    "In words",
+    "Formula in the first cell"
+   ],
+   "stepsMore": [
+    "{1} other calculation, used in fewer cells, is not listed.",
+    "{1} other calculations, used in fewer cells, are not listed."
+   ],
+   "resultsTitle": "The results",
+   "resultsNote": "Formulas no other formula reads: this is where the calculations end.",
+   "resultsHead": [
+    "What",
+    "Where",
+    "Value",
+    "In words"
+   ],
+   "resultsMore": [
+    "{1} other calculation nobody reads is not listed.",
+    "{1} other calculations nobody reads are not listed."
+   ],
+   "notesTitle": "Good to know",
+   "idle": [
+    "{1} typed number is not used by any formula.",
+    "{1} typed numbers are not used by any formula."
+   ],
+   "outside": [
+    "{1} formula reads another workbook, which is not in this file.",
+    "{1} formulas read another workbook, which is not in this file."
+   ],
+   "lost": [
+    "{1} formula chooses what to read while it calculates (OFFSET or INDIRECT): the guide may miss some of its links.",
+    "{1} formulas choose what to read while they calculate (OFFSET or INDIRECT): the guide may miss some of their links."
+   ],
+   "long": "A long calculation: see the formula.",
+   "longReads": "A long calculation that reads {1}.",
+   "how": "Written by excel-twin from the formulas and the labels in the file, by fixed rules and with no AI. A label is the text nearest to a cell, so a sheet without clear headings gives a less clear guide. Charts, macros and pivot tables are not read.",
+   "introAll": "The file has {1} and {2}, each one different.",
+   "aside": [
+    "(except {1} cell)",
+    "(except {1} cells)"
+   ]
+  },
+  "or": "or",
+  "near": [
+   "the nearest value not above {1}",
+   "the nearest value not below {1}"
+  ]
+ },
+ "it": {
+  "and": "e",
+  "empty": "testo vuoto",
+  "nothing": "niente",
+  "of": "{1} (foglio {2})",
+  "places": {
+   "label": "“{1}”",
+   "above": "la cella sopra",
+   "left": "la cella a sinistra",
+   "up": "le {1} celle sopra",
+   "outside": "{1} di un altro file",
+   "row": "la colonna {1} della stessa riga",
+   "rows": "le colonne {1} della stessa riga",
+   "column": "la colonna “{1}”"
+  },
+  "signs": {
+   "*": "×",
+   "/": "÷",
+   "-": "−"
+  },
+  "compare": {
+   "=": "è",
+   "<>": "non è",
+   "<": "è meno di",
+   ">": "è più di",
+   "<=": "è al massimo",
+   ">=": "è almeno"
+  },
+  "round": {
+   "ROUND": [
+    "{1}, arrotondato all'intero",
+    "{1}, arrotondato a 1 decimale",
+    "{1}, arrotondato a {2} decimali"
+   ],
+   "ROUNDUP": [
+    "{1}, arrotondato all'intero per eccesso",
+    "{1}, arrotondato a 1 decimale per eccesso",
+    "{1}, arrotondato a {2} decimali per eccesso"
+   ],
+   "ROUNDDOWN": [
+    "{1}, arrotondato all'intero per difetto",
+    "{1}, arrotondato a 1 decimale per difetto",
+    "{1}, arrotondato a {2} decimali per difetto"
+   ]
+  },
+  "lookup": "il valore di {1} dove {2} è {3}",
+  "alone": {
+   "TODAY": "la data di oggi",
+   "NOW": "la data e l'ora di adesso",
+   "ROW": "il numero di questa riga",
+   "COLUMN": "il numero di questa colonna",
+   "TRUE": "vero",
+   "FALSE": "falso",
+   "RAND": "un numero a caso",
+   "PI": "pi greco",
+   "NA": "“non disponibile”"
+  },
+  "calls": {
+   "SUM": "la somma di {*}",
+   "AVERAGE": "la media di {*}",
+   "MEDIAN": "la mediana di {*}",
+   "MIN": "il valore più piccolo di {*}",
+   "MAX": "il valore più grande di {*}",
+   "COUNT": "quanti numeri ci sono in {*}",
+   "COUNTA": "quante celle piene ci sono in {*}",
+   "COUNTBLANK": "quante celle vuote ci sono in {*}",
+   "PRODUCT": "il prodotto di {*}",
+   "SUMPRODUCT": "la somma dei prodotti di {*}",
+   "CONCATENATE": "il testo di {*} unito",
+   "CONCAT": "il testo di {*} unito",
+   "SUMIF": "la somma di {1} dove {2}",
+   "SUMIFS": "la somma di {1} dove {2}",
+   "AVERAGEIF": "la media di {1} dove {2}",
+   "AVERAGEIFS": "la media di {1} dove {2}",
+   "COUNTIF": "quante celle ci sono dove {2}",
+   "COUNTIFS": "quante righe ci sono dove {2}",
+   "IF": {
+    "2": "{2} se {1}",
+    "3": "{2} se {1}, altrimenti {3}"
+   },
+   "IFERROR": {
+    "2": "{1} (oppure {2}, se dà errore)"
+   },
+   "IFNA": {
+    "2": "{1} (oppure {2}, se non trova niente)"
+   },
+   "VLOOKUP": {
+    "3": "la colonna {3} di {2}, nella riga di {1}",
+    "4": "la colonna {3} di {2}, nella riga di {1}"
+   },
+   "HLOOKUP": {
+    "3": "la riga {3} di {2}, nella colonna di {1}",
+    "4": "la riga {3} di {2}, nella colonna di {1}"
+   },
+   "XLOOKUP": {
+    "3": "il valore di {3} dove {2} è {1}",
+    "4": "il valore di {3} dove {2} è {1} (oppure {4}, se non trova niente)"
+   },
+   "MATCH": {
+    "2": "la posizione di {1} in {2}",
+    "3": "la posizione di {1} in {2}"
+   },
+   "INDEX": {
+    "2": "l'elemento numero {2} di {1}",
+    "3": "riga {2}, colonna {3} di {1}"
+   },
+   "ABS": {
+    "1": "{1} senza segno"
+   },
+   "INT": {
+    "1": "la parte intera di {1}"
+   },
+   "SQRT": {
+    "1": "la radice quadrata di {1}"
+   },
+   "NOT": {
+    "1": "non ({1})"
+   },
+   "ISBLANK": {
+    "1": "{1} è vuota"
+   },
+   "ISNUMBER": {
+    "1": "{1} è un numero"
+   },
+   "ISERROR": {
+    "1": "{1} è un errore"
+   },
+   "YEAR": {
+    "1": "l'anno di {1}"
+   },
+   "MONTH": {
+    "1": "il mese di {1}"
+   },
+   "DAY": {
+    "1": "il giorno di {1}"
+   },
+   "EOMONTH": {
+    "2": "l'ultimo giorno del mese, {2} mesi da {1}"
+   },
+   "EDATE": {
+    "2": "la data a {2} mesi da {1}"
+   },
+   "DATE": {
+    "3": "la data con anno {1}, mese {2}, giorno {3}"
+   },
+   "TEXT": {
+    "2": "{1} scritto come {2}"
+   },
+   "VALUE": {
+    "1": "{1} come numero"
+   },
+   "LEN": {
+    "1": "la lunghezza di {1}"
+   },
+   "TRIM": {
+    "1": "{1} senza spazi in più"
+   },
+   "UPPER": {
+    "1": "{1} in maiuscolo"
+   },
+   "LEFT": {
+    "1": "il primo carattere di {1}",
+    "2": "i primi {2} caratteri di {1}"
+   },
+   "RIGHT": {
+    "1": "l'ultimo carattere di {1}",
+    "2": "gli ultimi {2} caratteri di {1}"
+   },
+   "MID": {
+    "3": "{3} caratteri di {1}, dal numero {2}"
+   },
+   "HYPERLINK": {
+    "1": "un collegamento a {1}",
+    "2": "un collegamento chiamato {2}"
+   },
+   "MAXIFS": "il valore più grande di {1} dove {2}",
+   "MINIFS": "il valore più piccolo di {1} dove {2}",
+   "RANK": {
+    "2": "la posizione in classifica di {1} in {2}",
+    "3": "la posizione in classifica di {1} in {2}"
+   },
+   "RANK.EQ": {
+    "2": "la posizione in classifica di {1} in {2}",
+    "3": "la posizione in classifica di {1} in {2}"
+   },
+   "PMT": {
+    "3": "la rata di un prestito di {3}, al tasso {1}, in {2} pagamenti"
+   },
+   "NPV": {
+    "2": "il valore attuale di {2}, al tasso {1}"
+   },
+   "IRR": {
+    "1": "il tasso di rendimento di {1}"
+   },
+   "LARGE": {
+    "2": "il valore numero {2} tra i più grandi di {1}"
+   },
+   "SMALL": {
+    "2": "il valore numero {2} tra i più piccoli di {1}"
+   }
+  },
+  "guide": {
+   "title": "Guida a {1}",
+   "noFormulas": "Il file ha {1} e nessuna formula: contiene dati, non calcoli.",
+   "intro": "Il file ha {1} e {2}, ma solo {3}: le altre formule sono copie.",
+   "sheets": [
+    "{1} foglio",
+    "{1} fogli"
+   ],
+   "formulas": [
+    "{1} formula",
+    "{1} formule"
+   ],
+   "distinct": [
+    "{1} calcolo diverso",
+    "{1} calcoli diversi"
+   ],
+   "numbers": [
+    "{1} numero scritto a mano",
+    "{1} numeri scritti a mano"
+   ],
+   "texts": [
+    "{1} testo",
+    "{1} testi"
+   ],
+   "cells": [
+    "{1} cella",
+    "{1} celle"
+   ],
+   "more": [
+    "e {1} altro blocco",
+    "e {1} altri blocchi"
+   ],
+   "unnamed": "(senza etichetta)",
+   "hidden": "nascosto",
+   "sheetsTitle": "I fogli",
+   "sheetsHead": [
+    "Foglio",
+    "A che cosa serve",
+    "Che cosa contiene",
+    "Legge da"
+   ],
+   "roles": {
+    "data": "Dati usati dagli altri fogli",
+    "calc": "Calcoli usati da altri fogli",
+    "results": "Risultati finali",
+    "both": "Dati, calcoli e risultati insieme",
+    "checks": "Controlli",
+    "notes": "Solo testo",
+    "apart": "Dati che nessuna formula di altri fogli usa",
+    "empty": "Vuoto"
+   },
+   "mapNote": "Come sono collegati i fogli: ognuno legge quelli alla sua sinistra.",
+   "mapAlt": "Quale foglio legge quale",
+   "inputsTitle": "I dati di partenza",
+   "inputsNote": "Quello che qualcuno ha scritto a mano e che le formule usano. Se cambi uno di questi valori, cambiano i risultati.",
+   "inputsHead": [
+    "Che cosa",
+    "Dove",
+    "Valore",
+    "Usato da"
+   ],
+   "inputsMore": [
+    "{1} blocco di dati più piccolo non è in elenco.",
+    "{1} blocchi di dati più piccoli non sono in elenco."
+   ],
+   "stepsTitle": "I calcoli",
+   "stepsNote": "Ogni calcolo una volta sola, anche se è copiato in molte celle. I nomi tra virgolette sono le etichette trovate sul foglio.",
+   "stepsHead": [
+    "Che cosa",
+    "Dove",
+    "In parole",
+    "Formula nella prima cella"
+   ],
+   "stepsMore": [
+    "{1} altro calcolo, usato in meno celle, non è in elenco.",
+    "{1} altri calcoli, usati in meno celle, non sono in elenco."
+   ],
+   "resultsTitle": "I risultati",
+   "resultsNote": "Le formule che nessun'altra formula legge: qui finiscono i calcoli.",
+   "resultsHead": [
+    "Che cosa",
+    "Dove",
+    "Valore",
+    "In parole"
+   ],
+   "resultsMore": [
+    "{1} altro calcolo che nessuno legge non è in elenco.",
+    "{1} altri calcoli che nessuno legge non sono in elenco."
+   ],
+   "notesTitle": "Da sapere",
+   "idle": [
+    "{1} numero scritto a mano non è usato da nessuna formula.",
+    "{1} numeri scritti a mano non sono usati da nessuna formula."
+   ],
+   "outside": [
+    "{1} formula legge un altro file, che qui non c'è.",
+    "{1} formule leggono un altro file, che qui non c'è."
+   ],
+   "lost": [
+    "{1} formula sceglie che cosa leggere mentre calcola (SCARTO o INDIRETTO): alla guida può mancare qualche collegamento.",
+    "{1} formule scelgono che cosa leggere mentre calcolano (SCARTO o INDIRETTO): alla guida può mancare qualche collegamento."
+   ],
+   "long": "Un calcolo lungo: guarda la formula.",
+   "longReads": "Un calcolo lungo che legge {1}.",
+   "how": "Scritta da excel-twin a partire dalle formule e dalle etichette del file, con regole fisse e senza IA. Un'etichetta è il testo più vicino a una cella: se il foglio non ha intestazioni chiare, anche la guida è meno chiara. Grafici, macro e tabelle pivot non vengono letti.",
+   "introAll": "Il file ha {1} e {2}, tutte diverse tra loro.",
+   "aside": [
+    "(tranne {1} cella)",
+    "(tranne {1} celle)"
+   ]
+  },
+  "or": "o",
+  "near": [
+   "il valore più vicino che non supera {1}",
+   "il valore più vicino non inferiore a {1}"
+  ]
+ },
+ "css": ":root{color-scheme:light dark;--bg:#fff;--ink:#1d2430;--soft:#5b6675;--line:#d9dee6;--fill:#f4f6f9;--data:#1f6fb2;--calc:#8a5a00;--end:#1c7c4a}@media(prefers-color-scheme:dark){:root{--bg:#14181d;--ink:#e8ecf1;--soft:#a3adba;--line:#333b46;--fill:#1d232b;--data:#6db3ee;--calc:#f2b41b;--end:#62c98f}}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}main{max-width:1040px;margin:0 auto;padding:32px 20px 48px}h1{font-size:1.7rem;line-height:1.2;overflow-wrap:anywhere}h2{font-size:1.2rem;margin:2.2rem 0 .4rem}p{max-width:72ch}.wide{overflow-x:auto;margin:.8rem 0}table{border-collapse:collapse;width:100%;font-size:.92rem}th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:600}td code{font-size:.85rem;background:var(--fill);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}.small{color:var(--soft);font-size:.88rem;margin-top:2.4rem}.flow rect{fill:var(--fill);stroke:var(--soft);stroke-width:1.5}.flow .is-data rect{stroke:var(--data)}.flow .is-calc rect{stroke:var(--calc)}.flow .is-results rect{stroke:var(--end)}.flow text{fill:var(--ink);font:600 13px system-ui,sans-serif}.flow .link{fill:none;stroke:var(--soft);stroke-width:1.5}@media(max-width:640px){thead{position:absolute;left:-9999px}table,tbody,tr,td{display:block}tr{padding:10px 0;border-bottom:1px solid var(--line)}td{border:0;padding:1px 0}td:first-child{font-weight:600}td+td::before{content:attr(data-h) \": \";color:var(--soft)}}@media print{h2{break-after:avoid}tr{break-inside:avoid}}"
+}

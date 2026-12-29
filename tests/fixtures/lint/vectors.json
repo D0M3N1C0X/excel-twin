@@ -12887,7 +12887,7 @@ null
 "report": {
 "file": "mistakes.xlsx",
 "lang": "it",
-"version": "0.8.0",
+"version": "0.9.0",
 "formulas": 17,
 "mistakes": 4,
 "notes": 7,
@@ -13182,7 +13182,7 @@ null
 "plan": {
 "file": "plan.xlsx",
 "lang": "en",
-"version": "0.8.0",
+"version": "0.9.0",
 "formulas": 194,
 "mistakes": 3,
 "notes": 11,
@@ -13203,8 +13203,8 @@ null
 ],
 [
 2,
-16,
-2,
+1,
+17,
 4
 ],
 [

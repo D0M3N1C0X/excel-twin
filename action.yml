@@ -1,11 +1,11 @@
 # excel-twin as a GitHub Action. Two modes, reported in the job summary:
 #
-#   - uses: D0M3N1C0X/excel-twin@v0.8.0
+#   - uses: D0M3N1C0X/excel-twin@v0.9.0
 #     with:
 #       workbooks: "**/*.xlsx"
 #       mode: lint                 # any workbook: the cells that break their own pattern, as annotations; no LibreOffice
 #
-#   - uses: D0M3N1C0X/excel-twin@v0.8.0
+#   - uses: D0M3N1C0X/excel-twin@v0.9.0
 #     with:
 #       workbooks: deliverables/*.xlsx       # mode: check, the default: recalculate, and compare with the Python model
 #

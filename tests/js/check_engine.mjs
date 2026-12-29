@@ -4,8 +4,10 @@
 // cannot drift apart.
 import { readFileSync } from "node:fs";
 import { readBook, parseSheet } from "../../web/book.js";
+import { explain, guideDocument, guideHtml } from "../../web/explain.js";
 import { Follower } from "../../web/follow.js";
 import { check, columnLetters, coverage, diffBooks, excelRound, formulaFamily, lint, namesOf, references, relativeFormula, reportData, reportHtml, shiftFormula, typedNumbers } from "../../web/engine.js";
+import { say, tree } from "../../web/words.js";
 
 const v = JSON.parse(readFileSync(new URL("../fixtures/js_vectors.json", import.meta.url), "utf-8"));
 let checked = 0;
@@ -132,5 +134,21 @@ const plan = await readBook(readFileSync(new URL("../fixtures/lint/plan.xlsx", i
 same(reportData(plan, lint(plan.formulas, plan.values), "plan.xlsx", "en"), lv.plan, "plan report data");
 const template = readFileSync(new URL("../../web/report.html", import.meta.url), "utf-8");
 if (!reportHtml(template, lv.report).includes('"fix":"=B3*C3"')) throw new Error("report page without its data");
+
+// the guide: every kind of formula in words, and the guide to five workbooks, as `excel-twin explain` writes it
+const words = JSON.parse(readFileSync(new URL("../../web/words.json", import.meta.url), "utf-8"));
+const gv = JSON.parse(readFileSync(new URL("../fixtures/guide/vectors.json", import.meta.url), "utf-8"));
+for (const [formula, want] of gv.wording) {
+  const node = tree(formula, () => ["ref", "label", "X", ""]);
+  same(node && [say(node, words, "en"), say(node, words, "it")], want, `in words ${formula}`);
+}
+for (const [name, want] of Object.entries(gv.guides)) {
+  const facts = explain(await readBook(readFileSync(new URL(`../fixtures/${name}`, import.meta.url))), name.split("/").at(-1));
+  same(facts, want.facts, `guide to ${name}`);
+  for (const lang of ["en", "it"]) {
+    const page = guideHtml(guideDocument(facts, words, lang), words, lang);
+    same(page.slice(page.indexOf("<body>")), want[lang], `guide to ${name} (${lang})`);
+  }
+}
 
 console.log(`${checked} of ${checked} values agree with the Python package`);

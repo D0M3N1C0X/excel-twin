@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="https://d0m3n1c0x.github.io/excel-twin/"><img src="site-assets/demo.gif" width="860" alt="The browser demo on the sales plan of excel-twin example --plan: three likely mistakes listed with the formula each cell should probably hold, the map of the sheet with the mistakes in red, and the report downloaded"></a>
+  <a href="https://d0m3n1c0x.github.io/excel-twin/"><img src="site-assets/demo.gif" width="860" alt="The browser demo on the sales plan of excel-twin example --plan: three likely mistakes listed with the formula each cell should probably hold, the map of the sheet with the mistakes in red, the guide to the workbook in plain words, and the report downloaded"></a>
 </p>
 
 ## Why this matters
@@ -58,6 +58,8 @@ anywhere holds a formula error (`#REF!`, `#DIV/0!`, …).
 | `write` | `Reconciliation`: builds the sheet from (cell, Python value) pairs, with formulas, match column and summary |
 | `example` | The payroll behind `excel-twin example`, built right or with one formula typed wrong, and the sales plan behind `--plan` |
 | `lint` | Mistakes any workbook shows by itself: a formula that breaks its block, a number among copied formulas, a short total, formula errors, each with the formula the cell should probably hold; numbers typed inside formulas as notes |
+| `explain` | A guide to a workbook in plain words: what was typed in, each calculation once, the results, which sheet reads which. By fixed rules, with no AI |
+| `words` | A formula as a sentence, in English and Italian (`words.json` holds the words) |
 | `report` | The lint as one HTML file to send: the mistakes with their likely fix and a map of each sheet, readable offline |
 | `text` | A workbook as text, one line per cell, so `git diff` shows which cells changed instead of "Binary files differ" |
 | `diff` | What changed between two versions of a workbook, cell by cell; fails when a formula was pasted over, overwritten or deleted |
@@ -111,7 +113,7 @@ with its charts and its limits.
 ### Any workbook, no setup
 
 ```bash
-pip install "excel-twin[formulas] @ git+https://github.com/D0M3N1C0X/excel-twin@v0.8.0"
+pip install "excel-twin[formulas] @ git+https://github.com/D0M3N1C0X/excel-twin@v0.9.0"
 excel-twin lint model.xlsx              # likely mistakes, cell by cell; exit code 1 when there are any
 excel-twin lint model.xlsx --notes      # also the numbers typed inside formulas (=B3*1.22), grouped by block
 excel-twin lint model.xlsx --html report.html   # the same as one page to send, with a map of each sheet
@@ -132,6 +134,26 @@ The report (`--html`, `--lang it` for Italian) is a single file that opens in an
 install: send it to whoever owns the workbook. Or drop the file on the
 [browser demo](https://d0m3n1c0x.github.io/excel-twin/tool/), which shows the same list, a copy button for each fix,
 the map, and downloads the same report, byte for byte. Nothing is uploaded.
+
+### Understand a workbook somebody sent you
+
+```bash
+excel-twin explain model.xlsx                          # a guide in plain words, as Markdown
+excel-twin explain model.xlsx --html guide.html        # the same as one page to send (--lang it for Italian)
+```
+
+The sales plan of `excel-twin example --plan` has 194 formulas, and the guide says it in seven lines:
+
+| What | Where | In words | Formula in the first cell |
+|---|---|---|---|
+| Feb … Dec | D3:N16 (except 13 cells) | The cell to the left × (1 + “Monthly growth”), rounded to a whole number | `=ROUND(C3*(1+$Q$3),0)` |
+| Year | O3:O16 | The sum of “Jan … Dec” | `=SUM(C3:N3)` |
+| Share | P3:P16 | “Year” ÷ “Total” | `=O3/$O$17` |
+
+Before that it lists the numbers somebody typed, with how many formulas depend on each; after it, the results where the
+calculations end, and which sheet reads which. The names in quotes are the labels found next to the cells. It is written
+by fixed rules, with no AI: the same file always gives the same guide, and a formula too long to say is shown as it is.
+The [browser demo](https://d0m3n1c0x.github.io/excel-twin/tool/) writes the same guide under the map.
 
 ### See what changed in `git diff`
 
@@ -213,7 +235,7 @@ excel-twin diff deliverables/*.xlsx --git                # the same, against the
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/D0M3N1C0X/excel-twin
-  rev: v0.8.0
+  rev: v0.9.0
   hooks:
     - id: excel-twin-diff      # refuses a commit in which a workbook lost a formula
     - id: excel-twin-lint      # refuses a commit in which a workbook shows a likely mistake
@@ -224,7 +246,7 @@ excel-twin diff deliverables/*.xlsx --git                # the same, against the
 For any workbook in the repository, with nothing to prepare:
 
 ```yaml
-- uses: D0M3N1C0X/excel-twin@v0.8.0
+- uses: D0M3N1C0X/excel-twin@v0.9.0
   with:
     workbooks: "**/*.xlsx"
     mode: lint
@@ -236,7 +258,7 @@ Each likely mistake becomes an annotation on the run, with the formula the cell 
 For workbooks with a Reconciliation sheet:
 
 ```yaml
-- uses: D0M3N1C0X/excel-twin@v0.8.0
+- uses: D0M3N1C0X/excel-twin@v0.9.0
   with:
     workbooks: deliverables/*.xlsx
     min-coverage: "0.9"          # optional
@@ -271,15 +293,15 @@ mypy               # strict types; the package ships a py.typed marker
 node tests/js/check_engine.mjs   # the browser demo's engine against the Python package
 ```
 
-The demo in `web/` runs the same check and coverage in the page (`web/engine.js`, `web/book.js`, `web/follow.js`, no
-library, nothing uploaded), in a worker so the page stays responsive. CI replays vectors written by
-`tests/js_vectors.py` and the cases in `tests/fixtures/follow/`, so the two cannot drift. `study/` holds the
+The demo in `web/` runs the same check and coverage in the page (`web/engine.js`, `web/book.js`, `web/follow.js`,
+`web/explain.js`, no library, nothing uploaded), in a worker so the page stays responsive. CI replays vectors written by
+`tests/js_vectors.py` and `tests/guide_vectors.py`, and the cases in `tests/fixtures/follow/`, so the two cannot drift. `study/` holds the
 planted-error study: `python study/run.py` (LibreOffice, about an hour) and `python study/report.py`.
 
 Both engines were run on 6,959 .xlsx and .xlsm files: the test suites of open-source spreadsheet libraries (XlsxWriter,
 calamine, excelize, formulas, pycel, xlcalculator) and three public collections of workbooks (Finch, GDPval,
 SpreadsheetBench). Python reads 6,953 of them and says why it refuses the other six; in every file both can read, Python
-and the page find the same formulas, the same cells read by them and the same mistakes. A generated sheet of a million
+and the page find the same formulas, the same cells read by them and the same mistakes, and write the same guide. A generated sheet of a million
 rows and two million formulas opens too, in a little over a minute. The shapes that once broke a reader are rebuilt in
 `tests/fixtures/odd/` (by `make.py`, no third-party file copied) and tested in both languages.
 
@@ -291,6 +313,8 @@ rows and two million formulas opens too, in a little over a minute. The shapes t
   agree and the check passes.
 - A suggested fix assumes the block is right and the cell is wrong. When the cell is the one that is right (a
   deliberate exception), the fix is wrong: read it as a question, never apply it blindly.
+- The guide can only use the labels in the file: a sheet without clear headings gets a less clear guide. It says what the
+  formulas do, not whether they should, and does not read charts, macros or pivot tables.
 - Password-protected workbooks, the old .xls format and damaged files are refused with the reason and what to do, never
   read as empty.
 - `OFFSET` and `INDIRECT` are followed from the values last saved, through simple arithmetic, `MATCH`, `COUNTA` and the

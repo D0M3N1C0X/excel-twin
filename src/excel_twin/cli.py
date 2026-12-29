@@ -5,6 +5,7 @@
     excel-twin diff OLD.xlsx NEW.xlsx [--summary FILE] [--all]    or    excel-twin diff BOOK.xlsx ... --git [REF]
     excel-twin example OUT.xlsx [--break | --plan]
     excel-twin lint BOOK.xlsx [BOOK ...] [--notes] [--summary FILE] [--html FILE_OR_DIR] [--lang en|it] [--github]
+    excel-twin explain BOOK.xlsx [--html FILE] [--lang en|it]
     excel-twin text BOOK.xlsx      or    excel-twin text --setup
     excel-twin recalc BOOK.xlsx OUT_DIR
     excel-twin same-as-git FILE [FILE ...] [--ref HEAD]
@@ -64,6 +65,11 @@ def _main(argv: list[str] | None = None) -> int:
                          "sheet (a folder when several workbooks are given)")
     li.add_argument("--lang", choices=("en", "it"), default="en", help="language the report opens in (default en)")
     li.add_argument("--github", action="store_true", help="also print the mistakes as GitHub annotations")
+    ex = sub.add_parser("explain", help="a guide to a workbook in plain words: its data, its calculations, its "
+                                        "results and how the sheets are linked")
+    ex.add_argument("workbook", type=Path)
+    ex.add_argument("--html", type=Path, metavar="FILE", help="write the guide as one HTML file instead of Markdown")
+    ex.add_argument("--lang", choices=("en", "it"), default="en", help="language of the guide (default en)")
     tx = sub.add_parser("text", help="a workbook as text, one line per cell, for git diff (textconv)")
     tx.add_argument("workbook", type=Path, nargs="?")
     tx.add_argument("--setup", action="store_true",
@@ -104,6 +110,15 @@ def _main(argv: list[str] | None = None) -> int:
     if a.command == "example":
         from . import example
         print(f"wrote {example.build_plan(a.out) if a.plan else example.build(a.out, broken=a.broken)}")
+        return 0
+    if a.command == "explain":
+        from . import explain
+        doc = explain.guide(a.workbook, a.lang)
+        if a.html:
+            a.html.write_text(explain.html(doc, a.lang), encoding="utf-8")
+            print(f"wrote {a.html}")
+        else:
+            print(explain.markdown(doc), end="")
         return 0
     if a.command == "coverage":
         from . import coverage

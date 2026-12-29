@@ -446,7 +446,7 @@ export function lint(formulas, values, book = null) {
 }
 
 // ---- the report to send (excel_twin.report) ----------------------------------------------------------------
-export const VERSION = "0.8.0";
+export const VERSION = "0.9.0";
 const CELL_KINDS = ["mistake", "note", "formula", "number", "text"];
 const shownValue = (v) => String(v);
 
