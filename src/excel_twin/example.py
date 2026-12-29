@@ -104,11 +104,10 @@ def build_plan(path: Path) -> Path:
     ws.title = "Plan"
     ws.append(["Sales plan 2027 (made-up figures)"])
     ws["A1"].font = Font(bold=True, size=14)
-    ws["P2"], ws["Q2"] = "Growth", "Monthly"
-    ws["P3"], ws["Q3"] = "rate", GROWTH
-    ws.append(["Region", "Line", *MONTH_NAMES, "Year", "Share"])
-    for head in ws[2][:16]:
+    ws.append(["Region", "Line", *MONTH_NAMES, "Year", "Share", "Monthly growth"])
+    for head in ws[2]:
         head.font = Font(bold=True)
+    ws["Q3"] = GROWTH
     first, last = 3, 2 + len(LINES)
     total = last + 1
     for r, (region, line, january) in enumerate(LINES, start=first):

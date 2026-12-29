@@ -2,6 +2,7 @@ import { createI18n } from "./design/i18n.js";
 import { writeXlsx } from "./design/xlsx.js";
 import { download } from "./design/table.js";
 import { background } from "./background.js";
+import { guideBody, guideDocument, guideHtml } from "./explain.js";
 import { columnLetters, columnNumber, detectLayout, DEFAULT_LAYOUT, diffBooks, excelRound, LOST, MISTAKES, naiveRound, reportData, reportHtml, split } from "./engine.js";
 
 const dict = {
@@ -60,6 +61,9 @@ const dict = {
     scanBadTitle: "No Reconciliation sheet: {e} of {n} formulas end in an error",
     scanSub: "Formula errors were looked for in every cell. To compare the figures with a model, add a Reconciliation sheet (below), or name it in “The sheet has another layout”.",
     kFormulas: "Formulas", kSheets: "Sheets",
+    guideJump: "Is this file new to you? Read what it does, in plain words", guideTitle: "What this workbook does",
+    guideSub: "A guide for whoever receives the file: the data it starts from, each calculation in plain words, the results, and how the sheets are linked. It is written by fixed rules from the formulas and the labels in the file, in this page.",
+    guideMore: "Show the whole guide", guideLess: "Show less", guideSave: "Download the guide (HTML)", guideWait: "Writing the guide…", guideFailed: "The guide could not be written for this file.",
     startTitle: "Add a Reconciliation sheet in five lines",
     startSub: "Without one, only formula errors can be found. With one, every figure your Python model computed is compared with the cell that should show it, inside the workbook itself.",
     startLink: "The full guide on GitHub",
@@ -169,6 +173,9 @@ const dict = {
     scanBadTitle: "Nessun foglio di riconciliazione: {e} formule su {n} finiscono in errore",
     scanSub: "Gli errori di formula sono stati cercati in ogni cella. Per confrontare le cifre con un modello, aggiungi un foglio di riconciliazione (qui sotto), o indicalo in «Il foglio ha un'altra struttura».",
     kFormulas: "Formule", kSheets: "Fogli",
+    guideJump: "Non conosci questo file? Leggi che cosa fa, in parole semplici", guideTitle: "Che cosa fa questo file",
+    guideSub: "Una guida per chi riceve il file: i dati da cui parte, ogni calcolo in parole semplici, i risultati e i collegamenti tra i fogli. È scritta con regole fisse, dalle formule e dalle etichette del file, dentro questa pagina.",
+    guideMore: "Mostra tutta la guida", guideLess: "Mostra meno", guideSave: "Scarica la guida (HTML)", guideWait: "Scrivo la guida…", guideFailed: "Non riesco a scrivere la guida di questo file.",
     startTitle: "Aggiungi un foglio di riconciliazione in cinque righe",
     startSub: "Senza, si trovano solo gli errori di formula. Con il foglio, ogni cifra calcolata dal modello Python viene confrontata con la cella che dovrebbe mostrarla, dentro il workbook stesso.",
     startLink: "La guida completa su GitHub",
@@ -339,6 +346,7 @@ function render() {
     renderErrors(r, names);
     renderLint(names);
     renderMap(names);
+    renderGuide();
     return;
   }
   $("kpis").innerHTML = kpi("kChecks", i18n.number(r.checks)) + kpi("kBad", i18n.number(bad), bad ? "is-bad" : "is-good")
@@ -365,7 +373,7 @@ function render() {
   renderErrors(r, names);
   renderLint(names);
   renderMap(names);
-
+  renderGuide();
 
   $("uncovered").innerHTML = uncovered.length ? `<thead><tr><th class="l">${t("hSheet")}</th><th class="l">${t("hCell")}</th><th class="l">${t("hFormula")}</th><th>${t("hValue")}</th></tr></thead><tbody>`
     + uncovered.slice(0, showUn).map((k) => { const [s, ref] = split(k); return `<tr><td class="l">${esc(names.get(s) ?? s)}</td><td class="l">${esc(ref)}</td><td class="f">${esc(book.data.formulas.get(k))}</td><td>${esc(fmt(book.data.values.get(k)))}</td></tr>`; }).join("") + "</tbody>"
@@ -373,6 +381,33 @@ function render() {
   $("more-un").hidden = uncovered.length <= showUn;
   $("dl-un").hidden = !uncovered.length;
 }
+
+// ---- the workbook in plain words --------------------------------------------------------------------------
+let guideWords = null, guideOpen = false;
+async function explainBook() {                   // after the mistakes are on the page: a large file takes a moment
+  const mine = book;
+  try {
+    guideWords ??= await fetch("words.json").then((r) => r.json());
+    mine.guide = await background("explain", { name: mine.name });
+  } catch { mine.guide = null; }
+  if (book === mine) renderGuide();
+}
+
+function renderGuide() {
+  const g = book?.guide, ready = !!(g && guideWords);
+  $("guide-jump").hidden = !ready;
+  $("guide-more").hidden = $("guide-save").hidden = !ready;
+  $("guide").classList.toggle("is-short", ready && !guideOpen);
+  $("guide-more").textContent = t(guideOpen ? "guideLess" : "guideMore"); $("guide-more").setAttribute("aria-expanded", String(guideOpen));
+  if (!ready) { $("guide").innerHTML = `<p>${esc(t(g === null ? "guideFailed" : "guideWait"))}</p>`; return; }
+  $("guide").innerHTML = guideBody(guideDocument(g, guideWords, i18n.lang).slice(1), { h: "h3", p: "p" });
+}
+$("guide-more").addEventListener("click", () => { guideOpen = !guideOpen; renderGuide(); if (!guideOpen) $("guide-card").scrollIntoView(); });
+$("guide-save").addEventListener("click", () => {
+  if (!book?.guide) return;
+  const page = guideHtml(guideDocument(book.guide, guideWords, i18n.lang), guideWords, i18n.lang);
+  download(new TextEncoder().encode(page), `${book.name.replace(/\.xls[xm]$/i, "")}-${i18n.lang === "it" ? "guida" : "guide"}.html`, "text/html");
+});
 
 // ---- mistakes the workbook shows by itself, and the map of a sheet ----------------------------------------
 function problem(x) {
@@ -602,9 +637,11 @@ async function open(name, buffer) {
   try {
     const opened = await background("open", { buffer });
     if (mine !== turn) return;
-    book = { name, ...opened };
+    book = { name, ...opened }; guideOpen = false;
   } catch (err) { if (mine === turn) message(t("notXlsx", { err: readError(err) }), "error"); return; }
+  const current = book;
   await run();
+  if (book === current) await explainBook();
 }
 
 const drop = $("drop");

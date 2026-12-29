@@ -24,13 +24,15 @@ node tests/js/check_engine.mjs     # the browser engine against the Python packa
 ```
 
 To work on the demo, serve `web/` (`python -m http.server -d web`) and open it; `excel-twin example web/examples/x.xlsx`
-gives it a workbook.
+gives it a workbook. `node tools/record_demo.cjs CABIN.woff2` records the video again after a change to the page.
 
 ## Rules the code keeps
 
 1. **Python and the browser agree.** `web/engine.js` mirrors `coverage.py` and `reconcile.py`. If you change one,
    run the Node check; the vectors in `tests/fixtures/js_vectors.json` are regenerated with
-   `python tests/js_vectors.py` (needs LibreOffice and the study's workbooks, fetched by `python study/run.py`).
+   `python tests/js_vectors.py` (needs LibreOffice and the study's workbooks, fetched by `python study/run.py`). The
+   guide is the same: `web/explain.js` and `web/words.js` mirror `explain.py` and `words.py`, `web/words.json` is a copy
+   of the package's, and `python tests/guide_vectors.py` regenerates the vectors.
 2. **No new runtime dependency** without a reason that survives "can this be forty lines of standard library?".
    `openpyxl` is the only one; `formulas` is optional.
 3. **Typed and tested.** Strict mypy, a test for every behaviour change, and a CHANGELOG line.
